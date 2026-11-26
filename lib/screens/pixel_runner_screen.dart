@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Infinity Run – Jungle edition
 /// Character runs (strong run-cycle). World scrolls under the feet.
-/// 3 clear straight dirt tracks, barrels, tiger chase.
+/// 3 clear straight dirt tracks, barrels only.
 class PixelRunnerScreen extends StatefulWidget {
   const PixelRunnerScreen({super.key});
   @override
@@ -111,10 +111,10 @@ class _PixelRunnerScreenState extends State<PixelRunnerScreen>
     }
   }
 
-  // 0 = small barrel, 1 = large barrel, 2 = low log (duck), 3 = stacked barrels
+  // 0 = small barrel, 1 = large barrel, 3 = two barrels side by side (lengthwise)
   void _spawnObstacle() {
     final r = _rng.nextDouble();
-    final kind = r < 0.45 ? 0 : r < 0.75 ? 1 : r < 0.90 ? 2 : 3;
+    final kind = r < 0.5 ? 0 : r < 0.85 ? 1 : 3;
     double length = kind == 3 ? 1.6 : 1.1;
     if (kind == 1) length = 1.35;
 
@@ -197,18 +197,10 @@ class _PixelRunnerScreenState extends State<PixelRunnerScreen>
       for (final o in obs) {
         if (o.lane != lane) continue;
         if (kPlayerZ < o.z - 0.35 || kPlayerZ > o.z + o.length + 0.35) continue;
-        // low log → must duck
-        if (o.kind == 2) {
-          if (!ducking && jumpY < 0.35) {
-            _die();
-            return;
-          }
-        } else {
-          // barrels → must jump or change lane
-          if (jumpY < 0.55) {
-            _die();
-            return;
-          }
+        // barrels → must jump or change lane
+        if (jumpY < 0.55) {
+          _die();
+          return;
         }
       }
     }
@@ -373,6 +365,7 @@ class _PixelRunnerScreenState extends State<PixelRunnerScreen>
                       dead: dead,
                       tigerDist: tigerDist,
                       speed: speed,
+                      dist: dist,
                     ),
                     child: const SizedBox.expand(),
                   ),
@@ -449,7 +442,7 @@ class _PixelRunnerScreenState extends State<PixelRunnerScreen>
 class _Obs {
   int lane;
   double z;
-  int kind; // 0 small barrel, 1 large, 2 low log, 3 stacked
+  int kind; // 0 small barrel, 1 large barrel, 3 barrel pair
   double length;
   _Obs({required this.lane, required this.z, required this.kind, this.length = 1.1});
 }
@@ -461,31 +454,27 @@ class _Coin {
 }
 
 /// Camera: almost flat – lanes stay parallel and readable
+/// Camera: one consistent perspective. Lanes are straight lines that meet at
+/// the vanishing point, objects shrink with distance by the same factor.
 class _Cam {
   final Size size;
-  final double nearY;
-  final double farY;
-  // very gentle perspective so tracks stay clear
-  static const double laneSpreadNear = 0.26;
-  static const double laneSpreadFar = 0.18;
+  final double horizon;
+  final double camH;
+  static const double k = 4.5, c = 1.5;
+  static const double laneUnit = 0.26; // lane spacing as fraction of width
 
   _Cam(this.size)
-      : nearY = size.height * 0.86,
-        farY = size.height * 0.28;
+      : horizon = size.height * 0.32,
+        camH = size.height * 0.52;
+
+  double scaleAt(double z) => k / (z + c);
 
   Offset project(double lx, double z, [double y = 0]) {
-    final t = ((z - 1.0) / 24.0).clamp(0.0, 1.0);
-    // almost linear so no strong curve
-    final tVis = t * 0.85 + t * t * 0.15;
-    final spread = laneSpreadNear + (laneSpreadFar - laneSpreadNear) * tVis;
-    final sx = size.width * 0.5 + lx * size.width * spread;
-    final sy = nearY + (farY - nearY) * tVis - y * size.height * 0.11;
-    return Offset(sx, sy);
-  }
-
-  double scaleAt(double z) {
-    final t = ((z - 1.0) / 24.0).clamp(0.0, 1.0);
-    return 1.0 - t * 0.38; // mild scale change
+    final sc = scaleAt(z);
+    return Offset(
+      size.width * 0.5 + lx * laneUnit * size.width * sc,
+      horizon + camH * sc - y * size.height * 0.06 * sc,
+    );
   }
 }
 
@@ -501,6 +490,7 @@ class _JunglePainter extends CustomPainter {
   final bool dead;
   final double tigerDist;
   final double speed;
+  final double dist;
 
   _JunglePainter({
     required this.laneX,
@@ -514,374 +504,390 @@ class _JunglePainter extends CustomPainter {
     required this.dead,
     required this.tigerDist,
     required this.speed,
+    required this.dist,
   });
+
+  Paint _p(Color c) => Paint()..color = c;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.width < 40 || size.height < 40) return;
     final cam = _Cam(size);
+    final w = size.width, h = size.height;
+    final hz = cam.horizon;
 
-    // --- sky / canopy ---
-    final sky = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Color(0xFF87C4A8), Color(0xFF4A8B6A), Color(0xFF2E5C42)],
-        stops: [0.0, 0.45, 1.0],
-      ).createShader(Offset.zero & size);
-    canvas.drawRect(Offset.zero & size, sky);
-
-    // distant trees (parallax slow)
-    final treeShift = (worldPhase * 4) % (size.width * 0.35);
-    for (int i = -2; i < 10; i++) {
-      final x = size.width * 0.08 * i - treeShift * 0.4;
-      final h = size.height * (0.18 + (i % 3) * 0.04);
-      final trunk = Paint()..color = const Color(0xFF3E2A1A);
-      canvas.drawRect(Rect.fromLTWH(x + 8, size.height * 0.22 - h * 0.3, 10, h * 0.55), trunk);
-      canvas.drawCircle(
-        Offset(x + 13, size.height * 0.18),
-        22 + (i % 2) * 6,
-        Paint()..color = const Color(0xFF1F5C38).withOpacity(0.85),
-      );
-    }
-
-    // ground
-    final groundTop = size.height * 0.42;
+    // sky
     canvas.drawRect(
-      Rect.fromLTRB(0, groundTop, size.width, size.height),
-      Paint()..color = const Color(0xFF3D6B3A),
+      Rect.fromLTRB(0, 0, w, hz + 2),
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF9AD0E8), Color(0xFFDCF0D8)],
+        ).createShader(Rect.fromLTRB(0, 0, w, hz)),
     );
-    // dirt path base
+    // distant hills + tree line (static, far away)
+    final hills = Path()..moveTo(0, hz);
+    for (double x = 0; x <= w; x += 8) {
+      hills.lineTo(x, hz - 18 - 10 * sin(x / w * 5.0) - 6 * sin(x / w * 13.0));
+    }
+    hills.lineTo(w, hz);
+    canvas.drawPath(hills, _p(const Color(0xFF3F7F58)));
+    final line = Path()..moveTo(0, hz);
+    for (double x = 0; x <= w; x += 6) {
+      line.lineTo(x, hz - 8 - 5 * sin(x * 0.45).abs() - 3 * sin(x * 0.13));
+    }
+    line.lineTo(w, hz);
+    canvas.drawPath(line, _p(const Color(0xFF245A3A)));
+
+    // ground (grass)
     canvas.drawRect(
-      Rect.fromLTRB(size.width * 0.12, groundTop, size.width * 0.88, size.height),
-      Paint()..color = const Color(0xFF6B4E2E),
+      Rect.fromLTRB(0, hz, w, h),
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF2F6B3A), Color(0xFF3F8A45)],
+        ).createShader(Rect.fromLTRB(0, hz, w, h)),
     );
 
-    // --- 3 clear tracks (almost parallel) ---
-    for (int l = 0; l < 3; l++) {
-      final lx = (l - 1).toDouble();
-      final pNear = cam.project(lx, 1.5);
-      final pFar = cam.project(lx, 22);
-      final trackWNear = size.width * 0.11;
-      final trackWFar = size.width * 0.07;
+    // path (straight trapezoid), edges at lane -1.6 .. +1.6
+    const edge = 1.6;
+    final zNear = 0.2, zFar = 60.0;
+    Offset pt(double lx, double z) => cam.project(lx, z);
+    final path = Path()
+      ..moveTo(pt(-edge, zNear).dx, pt(-edge, zNear).dy)
+      ..lineTo(pt(edge, zNear).dx, pt(edge, zNear).dy)
+      ..lineTo(pt(edge, zFar).dx, pt(edge, zFar).dy)
+      ..lineTo(pt(-edge, zFar).dx, pt(-edge, zFar).dy)
+      ..close();
+    canvas.drawPath(
+      path,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFA88B5E), Color(0xFF8A6A3E)],
+        ).createShader(Rect.fromLTRB(0, hz, w, h)),
+    );
 
-      final path = Path()
-        ..moveTo(pNear.dx - trackWNear, pNear.dy)
-        ..lineTo(pNear.dx + trackWNear, pNear.dy)
-        ..lineTo(pFar.dx + trackWFar, pFar.dy)
-        ..lineTo(pFar.dx - trackWFar, pFar.dy)
-        ..close();
+    // active lane highlight
+    final al = (activeLane - 1).toDouble();
+    final hl = Path()
+      ..moveTo(pt(al - 0.5, zNear).dx, pt(al - 0.5, zNear).dy)
+      ..lineTo(pt(al + 0.5, zNear).dx, pt(al + 0.5, zNear).dy)
+      ..lineTo(pt(al + 0.5, zFar).dx, pt(al + 0.5, zFar).dy)
+      ..lineTo(pt(al - 0.5, zFar).dx, pt(al - 0.5, zFar).dy)
+      ..close();
+    canvas.drawPath(hl, _p(Colors.white.withOpacity(0.07)));
 
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = l == activeLane
-              ? const Color(0xFF8B6914)
-              : const Color(0xFF5C3D1E),
-      );
-      // edge lines
+    // straight lane dividers + path borders
+    for (final lx in [-1.5, -0.5, 0.5, 1.5]) {
+      final a = pt(lx, zNear), b = pt(lx, zFar);
+      final border = lx.abs() > 1;
       canvas.drawLine(
-        Offset(pNear.dx - trackWNear, pNear.dy),
-        Offset(pFar.dx - trackWFar, pFar.dy),
+        a,
+        b,
         Paint()
-          ..color = Colors.black.withOpacity(0.35)
-          ..strokeWidth = 2,
-      );
-      canvas.drawLine(
-        Offset(pNear.dx + trackWNear, pNear.dy),
-        Offset(pFar.dx + trackWFar, pFar.dy),
-        Paint()
-          ..color = Colors.black.withOpacity(0.35)
-          ..strokeWidth = 2,
+          ..color = border
+              ? const Color(0xFF4A3520).withOpacity(0.7)
+              : Colors.white.withOpacity(0.22)
+          ..strokeWidth = border ? 3 : 1.6,
       );
     }
 
-    // center line marks scrolling under feet (subtle)
-    final markPhase = worldPhase % 3.2;
-    for (double z = 2.0 + markPhase; z < 20; z += 3.2) {
-      final p = cam.project(0, z);
-      final s = cam.scaleAt(z);
-      canvas.drawRect(
-        Rect.fromCenter(center: p, width: 6 * s, height: 10 * s),
-        Paint()..color = const Color(0xFFA67C3D).withOpacity(0.5),
-      );
+    // scrolling dirt marks (move toward the camera as you run)
+    const spacing = 2.4;
+    final off = dist % spacing;
+    for (double z = zNear - off + spacing; z < 40; z += spacing) {
+      if (z < 0.5) continue;
+      final sc = cam.scaleAt(z);
+      for (final lx in [-1.0, 0.0, 1.0]) {
+        final c = pt(lx, z);
+        canvas.drawRect(
+          Rect.fromCenter(center: c, width: 0.12 * cam.size.width * sc, height: 3.5 * sc),
+          _p(const Color(0xFF6E5230).withOpacity(0.35)),
+        );
+      }
     }
 
-    // --- coins ---
+    // trees along both sides – scroll with distance, drawn far to near
+    const treeGap = 3.2;
+    final toff = dist % treeGap;
+    final drawList = <MapEntry<double, double>>[];
+    for (double z = 40 - toff; z > 0.6; z -= treeGap) {
+      final idx = ((z + dist) / treeGap).round();
+      drawList.add(MapEntry(z, idx.toDouble()));
+    }
+    for (final e in drawList) {
+      final z = e.key;
+      final idx = e.value.toInt();
+      for (final side in [-1, 1]) {
+        final jitter = ((idx * 37 + side * 11) % 7) / 7.0;
+        final lx = side * (2.5 + jitter * 1.6);
+        final base = cam.project(lx, z);
+        final sc = cam.scaleAt(z);
+        final th = h * 0.30 * sc * (0.8 + jitter * 0.5);
+        final tw = w * 0.022 * sc * 1.2;
+        canvas.drawRect(Rect.fromLTWH(base.dx - tw / 2, base.dy - th, tw, th),
+            _p(const Color(0xFF4A3220)));
+        final cr = th * 0.42;
+        canvas.drawCircle(Offset(base.dx, base.dy - th - cr * 0.3), cr,
+            _p(const Color(0xFF1E5C32)));
+        canvas.drawCircle(Offset(base.dx - cr * 0.45, base.dy - th - cr * 0.05), cr * 0.7,
+            _p(const Color(0xFF2A7440)));
+        canvas.drawCircle(Offset(base.dx + cr * 0.5, base.dy - th - cr * 0.1), cr * 0.65,
+            _p(const Color(0xFF247037)));
+      }
+    }
+
+    // items far to near
+    final items = <MapEntry<double, void Function()>>[];
     for (final c in coins) {
-      final p = cam.project((c.lane - 1).toDouble(), c.z, 0.35);
-      final s = cam.scaleAt(c.z) * 14;
-      canvas.drawCircle(
-        p,
-        s,
-        Paint()
-          ..shader = RadialGradient(
-            colors: const [Color(0xFFFFF59D), Color(0xFFFFB300), Color(0xFFF57F17)],
-          ).createShader(Rect.fromCircle(center: p, radius: s)),
-      );
-      canvas.drawCircle(p, s * 0.45, Paint()..color = Colors.white.withOpacity(0.55));
+      items.add(MapEntry(c.z, () {
+        final p = cam.project((c.lane - 1).toDouble(), c.z, 0.9);
+        final r = cam.scaleAt(c.z) * 13;
+        canvas.drawCircle(
+            p,
+            r,
+            Paint()
+              ..shader = const RadialGradient(
+                colors: [Color(0xFFFFF59D), Color(0xFFFFB300), Color(0xFFF57F17)],
+              ).createShader(Rect.fromCircle(center: p, radius: r)));
+        canvas.drawCircle(p, r * 0.45, _p(Colors.white.withOpacity(0.5)));
+      }));
     }
-
-    // --- barrels & logs ---
     for (final o in obs) {
-      final lx = (o.lane - 1).toDouble();
-      final p = cam.project(lx, o.z + o.length * 0.4);
-      final s = cam.scaleAt(o.z);
-      _drawBarrel(canvas, p, s, o.kind);
+      items.add(MapEntry(o.z, () => _drawBarrels(canvas, cam, o)));
+    }
+    items.sort((a, b) => b.key.compareTo(a.key));
+    for (final it in items) {
+      it.value();
     }
 
-    // --- tiger (behind player) ---
-    final tigerZ = kPlayerZ - tigerDist;
-    if (tigerZ > 0.5) {
-      final tp = cam.project(laneX * 0.3, tigerZ.clamp(0.8, 8.0), 0.1);
-      final ts = cam.scaleAt(tigerZ.clamp(0.8, 8.0)) * 1.15;
-      _drawTiger(canvas, tp, ts, runPhase);
-    }
-
-    // --- player (character runs – strong cycle) ---
-    final playerPos = cam.project(laneX, 3.0, jumpY * 0.9);
-    final playerScale = cam.scaleAt(3.0) * (size.height / 620);
-    _drawRunner(canvas, playerPos, playerScale, runPhase, jumpY, ducking, dead);
+    // player
+    const pz = 3.0;
+    final pos = cam.project(laneX, pz);
+    final sc = cam.scaleAt(pz) * (h / 640);
+    // shadow on ground
+    final shadowK = (1 - (jumpY / 3).clamp(0.0, 0.6));
+    canvas.drawOval(
+      Rect.fromCenter(center: pos, width: 46 * sc * shadowK, height: 12 * sc * shadowK),
+      _p(Colors.black.withOpacity(0.28)),
+    );
+    final lifted = Offset(pos.dx, pos.dy - jumpY * h * 0.06 * cam.scaleAt(pz));
+    _drawRunner(canvas, lifted, sc, runPhase, jumpY, ducking, dead);
   }
 
-  void _drawBarrel(Canvas canvas, Offset p, double s, int kind) {
-    final w = (kind == 1 ? 28.0 : 22.0) * s;
-    final h = (kind == 2 ? 14.0 : kind == 3 ? 36.0 : 26.0) * s;
-    final r = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: p, width: w, height: h),
-      Radius.circular(w * 0.25),
-    );
-    // wood
-    canvas.drawRRect(
-      r,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: const [Color(0xFFB07A3A), Color(0xFF6B3E1A), Color(0xFF4A2C0F)],
-        ).createShader(r.outerRect),
-    );
-    // bands
-    final band = Paint()
-      ..color = const Color(0xFF2A1A0A)
-      ..strokeWidth = 2.2 * s
-      ..style = PaintingStyle.stroke;
-    canvas.drawLine(
-      Offset(p.dx - w * 0.48, p.dy - h * 0.25),
-      Offset(p.dx + w * 0.48, p.dy - h * 0.25),
-      band,
-    );
-    canvas.drawLine(
-      Offset(p.dx - w * 0.48, p.dy + h * 0.22),
-      Offset(p.dx + w * 0.48, p.dy + h * 0.22),
-      band,
-    );
-    if (kind == 3) {
-      // second barrel on top
-      final p2 = Offset(p.dx, p.dy - h * 0.85);
-      final r2 = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: p2, width: w * 0.92, height: h * 0.75),
-        Radius.circular(w * 0.22),
-      );
+  /// Barrel standing on the ground at the obstacle position, seen from behind.
+  void _drawBarrels(Canvas canvas, _Cam cam, _Obs o) {
+    final lx = (o.lane - 1).toDouble();
+    final z = o.z + o.length * 0.5;
+    final base = cam.project(lx, z);
+    final sc = cam.scaleAt(z);
+    final unit = cam.size.width * 0.15 * sc; // width of a barrel
+    void one(Offset b, double bw, double bh) {
+      // ground shadow
+      canvas.drawOval(
+          Rect.fromCenter(center: b, width: bw * 1.15, height: bw * 0.3),
+          _p(Colors.black.withOpacity(0.25)));
+      final body = Rect.fromLTWH(b.dx - bw / 2, b.dy - bh, bw, bh);
+      final rr = RRect.fromRectAndRadius(body, Radius.circular(bw * 0.18));
       canvas.drawRRect(
-        r2,
+        rr,
         Paint()
-          ..shader = LinearGradient(
-            colors: const [Color(0xFFC08A4A), Color(0xFF7A4A22)],
-          ).createShader(r2.outerRect),
+          ..shader = const LinearGradient(
+            colors: [Color(0xFF6B3E1A), Color(0xFFB27A3C), Color(0xFF6B3E1A)],
+            stops: [0.0, 0.45, 1.0],
+          ).createShader(body),
       );
+      // staves
+      final stave = Paint()
+        ..color = const Color(0xFF3E2410).withOpacity(0.45)
+        ..strokeWidth = max(1.0, bw * 0.02);
+      for (final f in [-0.25, 0.0, 0.25]) {
+        canvas.drawLine(Offset(b.dx + bw * f, body.top + bh * 0.04),
+            Offset(b.dx + bw * f, body.bottom - bh * 0.04), stave);
+      }
+      // metal hoops
+      final hoop = Paint()
+        ..color = const Color(0xFF2B2B2B)
+        ..strokeWidth = max(1.5, bh * 0.07);
+      for (final f in [0.2, 0.8]) {
+        canvas.drawLine(Offset(body.left, body.top + bh * f),
+            Offset(body.right, body.top + bh * f), hoop);
+      }
+      // lid
+      canvas.drawOval(
+          Rect.fromCenter(center: Offset(b.dx, body.top), width: bw * 0.96, height: bw * 0.26),
+          _p(const Color(0xFF8E5A2A)));
+    }
+
+    switch (o.kind) {
+      case 3:
+        one(Offset(base.dx - unit * 0.55, base.dy), unit, unit * 1.2);
+        one(Offset(base.dx + unit * 0.55, base.dy), unit, unit * 1.2);
+        break;
+      case 1:
+        one(base, unit * 1.2, unit * 1.5);
+        break;
+      default:
+        one(base, unit, unit * 1.2);
     }
   }
 
-  void _drawTiger(Canvas canvas, Offset p, double s, double phase) {
-    final body = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: p, width: 38 * s, height: 18 * s),
-      Radius.circular(8 * s),
-    );
-    canvas.drawRRect(body, Paint()..color = const Color(0xFFE07A20));
-    // stripes
-    final stripe = Paint()
-      ..color = const Color(0xFF1A0A00)
-      ..strokeWidth = 2.2 * s;
-    for (int i = -2; i <= 2; i++) {
-      canvas.drawLine(
-        Offset(p.dx + i * 6 * s, p.dy - 7 * s),
-        Offset(p.dx + i * 6 * s + 2 * s, p.dy + 7 * s),
-        stripe,
-      );
-    }
-    // head
-    canvas.drawCircle(
-      Offset(p.dx + 18 * s, p.dy - 2 * s),
-      9 * s,
-      Paint()..color = const Color(0xFFE07A20),
-    );
-    // legs (simple bounce)
-    final legPhase = sin(phase * 2.2);
-    canvas.drawLine(
-      Offset(p.dx - 10 * s, p.dy + 8 * s),
-      Offset(p.dx - 12 * s, p.dy + 16 * s + legPhase * 3),
-      Paint()
-        ..color = const Color(0xFF1A0A00)
-        ..strokeWidth = 3 * s
-        ..strokeCap = StrokeCap.round,
-    );
-    canvas.drawLine(
-      Offset(p.dx + 8 * s, p.dy + 8 * s),
-      Offset(p.dx + 10 * s, p.dy + 16 * s - legPhase * 3),
-      Paint()
-        ..color = const Color(0xFF1A0A00)
-        ..strokeWidth = 3 * s
-        ..strokeCap = StrokeCap.round,
-    );
-  }
+  /// Runner seen from behind with a proper run cycle: opposite arm and leg
+  /// swing, knee bend on the swing phase, torso bob and slight lean.
+  void _drawRunner(Canvas canvas, Offset feet, double s, double phase,
+      double jumpY, bool ducking, bool dead) {
+    const skin = Color(0xFFF2C7A0);
+    const skinDark = Color(0xFFD9A57C);
+    const shirt = Color(0xFFE53935);
+    const shirtDark = Color(0xFFB71C1C);
+    const pants = Color(0xFF263859);
+    const shoe = Color(0xFFF5F5F5);
+    const hair = Color(0xFF3A2416);
 
-  /// Realistic run cycle – legs + arms swing, body bob
-  void _drawRunner(
-    Canvas canvas,
-    Offset pos,
-    double scale,
-    double phase,
-    double jumpY,
-    bool ducking,
-    bool dead,
-  ) {
-    final s = scale * 1.15;
-    final bob = ducking ? 0.0 : sin(phase * 2) * 2.2 * s;
-    final bodyY = pos.dy - 28 * s - bob - (jumpY > 0 ? jumpY * 8 : 0);
+    final air = jumpY > 0.12;
+    final duck = ducking && !air;
+    final legLen = 20.0 * s;
+    final bob = (air || duck) ? 0.0 : sin(phase * 2).abs() * 3.0 * s;
+    final crouch = duck ? 12.0 * s : 0.0;
+    final hipY = feet.dy - legLen * 1.9 + crouch + bob;
+    final hipX = feet.dx;
+    final shoulderY = hipY - 26 * s + (duck ? 6 * s : 0);
+    final sway = (air || duck) ? 0.0 : sin(phase) * 1.6 * s;
 
-    // colors
-    const skin = Color(0xFFFFDBB4);
-    const shirt = Color(0xFF1E88E5);
-    const pants = Color(0xFF1565C0);
-    const dark = Color(0xFF0D47A1);
-
-    // --- legs (IK-style run cycle) ---
-    final legSwing = sin(phase);
-    final legSwing2 = sin(phase + pi);
-
-    // when jumping: tuck knees
-    final jumpTuck = jumpY > 0.15 ? 0.55 : 0.0;
-
-    void drawLeg(double side, double swing, bool front) {
-      final hip = Offset(pos.dx + side * 5 * s, bodyY + 18 * s);
-      final thighLen = 16 * s * (1 - jumpTuck * 0.35);
-      final shinLen = 15 * s * (1 - jumpTuck * 0.4);
-
-      // thigh angle
-      final thighAng = swing * 0.55 - jumpTuck * 0.9;
+    void leg(double side, double ph) {
+      final hip = Offset(hipX + side * 6 * s, hipY);
+      double lift; // how far foot is raised (swing phase)
+      double fwd;  // forward/back swing (shown as vertical squash from behind)
+      if (air) {
+        lift = side < 0 ? 0.55 : 0.2;
+        fwd = side < 0 ? 0.6 : -0.3;
+      } else if (duck) {
+        lift = 0.0;
+        fwd = 0.0;
+      } else {
+        final sw = sin(ph);
+        lift = max(0.0, cos(ph)) * 0.9; // foot rises during recovery
+        fwd = sw;
+      }
+      final thighLen = 19 * s, shinLen = 19 * s;
+      final bend = duck ? 0.9 : (0.25 + lift * 0.8);
       final knee = Offset(
-        hip.dx + sin(thighAng) * thighLen * side.abs().clamp(0.7, 1.0) * (side > 0 ? 1 : -1) * 0.15 +
-            sin(thighAng) * thighLen * 0.85,
-        hip.dy + cos(thighAng) * thighLen,
+        hip.dx + side * (duck ? 7 : 2) * s,
+        hip.dy + thighLen * (1 - bend * 0.35),
       );
-
-      // shin
-      final shinAng = swing * 0.35 + (front ? 0.2 : -0.15) + jumpTuck * 0.6;
-      final foot = Offset(
-        knee.dx + sin(shinAng) * shinLen * 0.3,
-        knee.dy + cos(shinAng).abs() * shinLen,
+      final footBase = Offset(
+        hip.dx + side * 2 * s,
+        hip.dy + legLen * 1.9 - crouch - bob - lift * 16 * s * (air ? 1.4 : 1.0) +
+            (duck ? 0 : -fwd * 2 * s),
       );
-
-      final legPaint = Paint()
+      final foot = Offset(footBase.dx, min(footBase.dy, feet.dy + 1));
+      final legP = Paint()
         ..color = pants
-        ..strokeWidth = 6.5 * s
-        ..strokeCap = StrokeCap.round;
-      canvas.drawLine(hip, knee, legPaint);
-      canvas.drawLine(knee, foot, legPaint);
-      // shoe
-      canvas.drawCircle(foot, 3.8 * s, Paint()..color = const Color(0xFF212121));
+        ..strokeWidth = 8 * s
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke;
+      canvas.drawLine(hip, knee, legP);
+      canvas.drawLine(knee, foot, legP);
+      // shoe: sole visible when foot lifts (kick-up from behind)
+      final shoeW = 10 * s, shoeH = (6 + lift * 5) * s;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            Rect.fromCenter(center: foot.translate(0, -shoeH * 0.2), width: shoeW, height: shoeH),
+            Radius.circular(3 * s)),
+        _p(shoe),
+      );
+      canvas.drawLine(Offset(foot.dx - shoeW / 2, foot.dy + shoeH * 0.25),
+          Offset(foot.dx + shoeW / 2, foot.dy + shoeH * 0.25),
+          Paint()..color = const Color(0xFF333333)..strokeWidth = 2 * s);
     }
 
-    if (!ducking) {
-      drawLeg(-1, legSwing, legSwing > 0);
-      drawLeg(1, legSwing2, legSwing2 > 0);
+    // far leg first, then near leg
+    final p1 = sin(phase) >= 0;
+    if (p1) {
+      leg(1, phase + pi);
+      leg(-1, phase);
     } else {
-      // crouched legs
-      final hip = Offset(pos.dx, bodyY + 22 * s);
-      canvas.drawLine(
-        hip,
-        Offset(pos.dx - 10 * s, hip.dy + 12 * s),
-        Paint()
-          ..color = pants
-          ..strokeWidth = 6 * s
-          ..strokeCap = StrokeCap.round,
-      );
-      canvas.drawLine(
-        hip,
-        Offset(pos.dx + 10 * s, hip.dy + 12 * s),
-        Paint()
-          ..color = pants
-          ..strokeWidth = 6 * s
-          ..strokeCap = StrokeCap.round,
-      );
+      leg(-1, phase);
+      leg(1, phase + pi);
     }
 
-    // --- body ---
-    final bodyH = ducking ? 18.0 * s : 26.0 * s;
-    final body = RRect.fromRectAndRadius(
-      Rect.fromCenter(
-        center: Offset(pos.dx, bodyY + (ducking ? 8 : 0) * s),
-        width: 18 * s,
-        height: bodyH,
-      ),
-      Radius.circular(6 * s),
+    // torso
+    final torso = RRect.fromRectAndRadius(
+      Rect.fromLTRB(hipX - 11 * s + sway, shoulderY, hipX + 11 * s + sway, hipY + 3 * s),
+      Radius.circular(7 * s),
     );
     canvas.drawRRect(
-      body,
+      torso,
       Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [shirt, dark],
-        ).createShader(body.outerRect),
+        ..shader = const LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [shirtDark, shirt, shirtDark],
+        ).createShader(torso.outerRect),
     );
+    // shirt stripe
+    canvas.drawLine(Offset(hipX + sway, shoulderY + 4 * s), Offset(hipX + sway, hipY),
+        Paint()..color = Colors.white.withOpacity(0.25)..strokeWidth = 2 * s);
 
-    // --- arms ---
-    final armSwing = sin(phase + 0.3);
-    final armSwing2 = sin(phase + pi + 0.3);
-    final shoulder = Offset(pos.dx, bodyY - 4 * s);
-    final armPaint = Paint()
-      ..color = skin
-      ..strokeWidth = 4.8 * s
-      ..strokeCap = StrokeCap.round;
-    if (!ducking) {
-      canvas.drawLine(
-        shoulder,
-        Offset(shoulder.dx - 14 * s, shoulder.dy + 12 * s + armSwing * 10 * s),
-        armPaint,
-      );
-      canvas.drawLine(
-        shoulder,
-        Offset(shoulder.dx + 14 * s, shoulder.dy + 12 * s + armSwing2 * 10 * s),
-        armPaint,
-      );
+    // arms: bent at elbow, swing opposite to legs
+    void arm(double side, double ph) {
+      final sh = Offset(hipX + side * 12 * s + sway, shoulderY + 5 * s);
+      Offset elbow, hand;
+      if (air) {
+        elbow = sh.translate(side * 7 * s, side < 0 ? -2 * s : 5 * s);
+        hand = elbow.translate(side * 3 * s, side < 0 ? -9 * s : 6 * s);
+      } else if (duck) {
+        elbow = sh.translate(side * 5 * s, 8 * s);
+        hand = elbow.translate(side * 2 * s, 8 * s);
+      } else {
+        final sw = sin(ph); // +1 forward (hand goes up), -1 back (hand low)
+        elbow = sh.translate(side * (6 + sw.abs() * 1.5) * s, 9 * s - sw * 3 * s);
+        hand = elbow.translate(side * 2 * s, 7 * s - sw * 11 * s);
+      }
+      final ap = Paint()
+        ..color = skin
+        ..strokeWidth = 6 * s
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke;
+      // sleeve
+      canvas.drawLine(sh, elbow,
+          Paint()..color = shirt..strokeWidth = 7.5 * s..strokeCap = StrokeCap.round);
+      canvas.drawLine(elbow, hand, ap);
+      canvas.drawCircle(hand, 3.4 * s, _p(skinDark));
     }
 
-    // --- head ---
-    final headY = bodyY - (ducking ? 6 : 14) * s;
-    canvas.drawCircle(
-      Offset(pos.dx, headY),
-      9.5 * s,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [Colors.white.withOpacity(0.9), skin, const Color(0xFFE0A070)],
-        ).createShader(Rect.fromCircle(center: Offset(pos.dx, headY), radius: 9.5 * s)),
-    );
+    arm(-1, phase + pi);
+    arm(1, phase);
 
-    // simple face direction
-    canvas.drawCircle(Offset(pos.dx + 3 * s, headY - 1 * s), 1.6 * s,
-        Paint()..color = Colors.black87);
+    // neck + head (from behind: hair)
+    final headC = Offset(hipX + sway * 1.3, shoulderY - 9 * s + (duck ? 3 * s : 0));
+    canvas.drawRect(
+        Rect.fromCenter(center: headC.translate(0, 8 * s), width: 6 * s, height: 6 * s),
+        _p(skinDark));
+    canvas.drawCircle(headC, 10 * s, _p(skin));
+    final hairPath = Path()
+      ..addArc(Rect.fromCircle(center: headC, radius: 10.4 * s), pi * 0.92, pi * 1.16);
+    canvas.drawCircle(headC.translate(0, -1.2 * s), 10.4 * s, _p(hair));
+    canvas.drawOval(
+        Rect.fromCenter(center: headC.translate(0, 6 * s), width: 15 * s, height: 7 * s),
+        _p(hair));
+    // ears
+    canvas.drawCircle(headC.translate(-10 * s, 2 * s), 2.2 * s, _p(skinDark));
+    canvas.drawCircle(headC.translate(10 * s, 2 * s), 2.2 * s, _p(skinDark));
+    hairPath.reset();
 
     if (dead) {
-      // X eyes
       final xp = Paint()
         ..color = Colors.redAccent
-        ..strokeWidth = 2;
-      canvas.drawLine(Offset(pos.dx - 4 * s, headY - 3 * s),
-          Offset(pos.dx - 1 * s, headY), xp);
-      canvas.drawLine(Offset(pos.dx - 1 * s, headY - 3 * s),
-          Offset(pos.dx - 4 * s, headY), xp);
+        ..strokeWidth = 2.5
+        ..strokeCap = StrokeCap.round;
+      final c = headC.translate(0, -2 * s);
+      canvas.drawLine(c.translate(-5 * s, -3 * s), c.translate(5 * s, 3 * s), xp);
+      canvas.drawLine(c.translate(5 * s, -3 * s), c.translate(-5 * s, 3 * s), xp);
     }
   }
 
