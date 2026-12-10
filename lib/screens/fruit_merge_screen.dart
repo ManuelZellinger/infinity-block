@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../widgets/autumn_background.dart';
-import '../widgets/liquid_glass.dart';
 
 /// Infinity Fruit – Fruit-Merge-Puzzle im Suika-Stil
 ///
@@ -328,13 +327,11 @@ class _FruitMergeScreenState extends State<FruitMergeScreen>
             colors: [Color(0xFF2A1330), Color(0xFF120A18), Color(0xFF1B0F24)],
           ),
         ),
-        child: Stack(
-          children: [
-            const Positioned.fill(
-              child: AutumnBackground(intensity: 0.35, glow: false),
-            ),
-            SafeArea(
-              child: Column(
+        child: SafeArea(
+          child: Stack(
+            children: [
+              const Positioned.fill(child: AutumnBackground(intensity: 0.35)),
+              Column(
                 children: [
                   _topBar(),
                   Expanded(
@@ -351,8 +348,8 @@ class _FruitMergeScreenState extends State<FruitMergeScreen>
                   _bottomBar(),
                 ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -522,25 +519,23 @@ class _FruitMergeScreenState extends State<FruitMergeScreen>
   }
 
   Widget _nextPreview() {
-    return LiquidGlass(
-      isDark: true,
-      radius: 22,
-      padding: EdgeInsets.zero,
-      shadow: false,
-      tint: _fruitColors[_next],
-      child: SizedBox(
-        width: 44,
-        height: 44,
-        child: Center(
-          child: SizedBox(
-            width: 30,
-            height: 30,
-            child: CustomPaint(
-              painter: _SingleFruitPainter(
-                color: _fruitColors[_next],
-                type: _next,
-                r: 15,
-              ),
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.05),
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white.withOpacity(0.12)),
+      ),
+      child: Center(
+        child: SizedBox(
+          width: 30,
+          height: 30,
+          child: CustomPaint(
+            painter: _SingleFruitPainter(
+              color: _fruitColors[_next],
+              type: _next,
+              r: 15,
             ),
           ),
         ),
@@ -553,86 +548,90 @@ class _FruitMergeScreenState extends State<FruitMergeScreen>
       child: Container(
         color: Colors.black.withOpacity(0.6),
         child: Center(
-          child: SizedBox(
-            width: 330,
-            child: LiquidGlass(
-              isDark: true,
-              radius: 28,
-              padding: const EdgeInsets.all(24),
-              tint: const Color(0xFFFFB74D),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'KISTE VOLL!',
-                    style: TextStyle(
-                      color: Color(0xFFFFB74D),
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 2,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    '$_score',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 52,
-                      height: 1,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const Text(
-                    'PUNKTE',
-                    style: TextStyle(
-                      color: Colors.white54,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 3,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'BEST $_best',
-                    style: const TextStyle(
-                      color: Color(0xFFFFB74D),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: FilledButton.icon(
-                      onPressed: _restart,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFFFB74D),
-                        foregroundColor: const Color(0xFF2A1300),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      icon: const Icon(Icons.replay_rounded),
-                      label: const Text(
-                        'NOCHMAL',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.5,
-                        ),
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text(
-                      'Menü',
-                      style: TextStyle(color: Colors.white54),
-                    ),
-                  ),
-                ],
+          child: Container(
+            width: 300,
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF3A1A44), Color(0xFF160A1C)],
               ),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: const Color(0xFFFFB74D)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'KISTE VOLL!',
+                  style: TextStyle(
+                    color: Color(0xFFFFB74D),
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 2,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  '$_score',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 52,
+                    height: 1,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const Text(
+                  'PUNKTE',
+                  style: TextStyle(
+                    color: Colors.white54,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 3,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'BEST $_best',
+                  style: const TextStyle(
+                    color: Color(0xFFFFB74D),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: FilledButton.icon(
+                    onPressed: _restart,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFFFB74D),
+                      foregroundColor: const Color(0xFF2A1300),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    icon: const Icon(Icons.replay_rounded),
+                    label: const Text(
+                      'NOCHMAL',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.5,
+                      ),
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text(
+                    'Menü',
+                    style: TextStyle(color: Colors.white54),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

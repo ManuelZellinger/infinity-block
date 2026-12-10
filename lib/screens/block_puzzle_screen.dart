@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../widgets/autumn_background.dart';
-import '../widgets/liquid_glass.dart';
 
 /// Infinity Block – Puzzle im Block-Blast-Stil
 ///
@@ -290,150 +289,138 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF070B16),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF0E1730), Color(0xFF070B16), Color(0xFF101A33)],
+      body: Stack(
+        children: [
+          const Positioned.fill(
+            child: AutumnBackground(intensity: 0.45),
           ),
-        ),
-        child: Stack(
-          children: [
-            const Positioned.fill(
-              child: AutumnBackground(intensity: 0.45, glow: false),
-            ),
-            SafeArea(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final boardSize = max(
-                        220.0,
-                        min(
-                          min(constraints.maxWidth - 32, 440.0),
-                          constraints.maxHeight - 330,
-                        ),
-                      );
-                      _cell = boardSize / _n;
-                      return Stack(
-                        key: _stackKey,
-                        clipBehavior: Clip.none,
-                        children: [
-                          Column(
-                            children: [
-                              _topBar(),
-                              Expanded(
-                                child: Center(
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      SizedBox(
-                                        key: _boardKey,
-                                        width: boardSize,
-                                        height: boardSize,
-                                        child: AnimatedBuilder(
-                                          animation: _clearAnim,
-                                          builder: (context, _) {
-                                            return CustomPaint(
-                                              painter: _BoardPainter(
-                                                board: _board,
-                                                ghost: _ghost,
-                                                ghostValid: _ghostValid,
-                                                ghostColor: _ghostColor,
-                                                clearRows: _clearRows,
-                                                clearCols: _clearCols,
-                                                t: _clearAnim.value,
-                                                cell: _cell,
-                                              ),
-                                            );
-                                          },
-                                        ),
+          SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final boardSize = max(
+                      220.0,
+                      min(
+                        min(constraints.maxWidth - 32, 440.0),
+                        constraints.maxHeight - 330,
+                      ),
+                    );
+                    _cell = boardSize / _n;
+                    return Stack(
+                      key: _stackKey,
+                      clipBehavior: Clip.none,
+                      children: [
+                        Column(
+                          children: [
+                            _topBar(),
+                            Expanded(
+                              child: Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    SizedBox(
+                                      key: _boardKey,
+                                      width: boardSize,
+                                      height: boardSize,
+                                      child: AnimatedBuilder(
+                                        animation: _clearAnim,
+                                        builder: (context, _) {
+                                          return CustomPaint(
+                                            painter: _BoardPainter(
+                                              board: _board,
+                                              ghost: _ghost,
+                                              ghostValid: _ghostValid,
+                                              ghostColor: _ghostColor,
+                                              clearRows: _clearRows,
+                                              clearCols: _clearCols,
+                                              t: _clearAnim.value,
+                                              cell: _cell,
+                                            ),
+                                          );
+                                        },
                                       ),
-                                      SizedBox(
-                                        height: 54,
-                                        child: Center(
-                                          child: _banner.isEmpty
-                                              ? const SizedBox.shrink()
-                                              : TweenAnimationBuilder<double>(
-                                                  key: ValueKey(_bannerKey),
-                                                  tween:
-                                                      Tween(begin: 0, end: 1),
-                                                  duration: const Duration(
-                                                      milliseconds: 900),
-                                                  builder: (context, v, _) {
-                                                    final opacity = v < 0.7
-                                                        ? 1.0
-                                                        : (1 - v) / 0.3;
-                                                    return Opacity(
-                                                      opacity: opacity.clamp(
-                                                          0.0, 1.0),
-                                                      child: Transform.scale(
-                                                        scale: 0.8 +
-                                                            0.3 * min(1, v * 3),
-                                                        child: Text(
-                                                          _banner,
-                                                          style:
-                                                              const TextStyle(
-                                                            color: Color(
-                                                                0xFFFFD54F),
-                                                            fontSize: 20,
-                                                            fontWeight:
-                                                                FontWeight.w900,
-                                                            letterSpacing: 1,
-                                                            shadows: [
-                                                              Shadow(
-                                                                color: Colors
-                                                                    .black54,
-                                                                blurRadius: 8,
-                                                              ),
-                                                            ],
-                                                          ),
+                                    ),
+                                    SizedBox(
+                                      height: 54,
+                                      child: Center(
+                                        child: _banner.isEmpty
+                                            ? const SizedBox.shrink()
+                                            : TweenAnimationBuilder<double>(
+                                                key: ValueKey(_bannerKey),
+                                                tween: Tween(begin: 0, end: 1),
+                                                duration: const Duration(
+                                                    milliseconds: 900),
+                                                builder: (context, v, _) {
+                                                  final opacity = v < 0.7
+                                                      ? 1.0
+                                                      : (1 - v) / 0.3;
+                                                  return Opacity(
+                                                    opacity:
+                                                        opacity.clamp(0.0, 1.0),
+                                                    child: Transform.scale(
+                                                      scale: 0.8 +
+                                                          0.3 * min(1, v * 3),
+                                                      child: Text(
+                                                        _banner,
+                                                        style: const TextStyle(
+                                                          color:
+                                                              Color(0xFFFFD54F),
+                                                          fontSize: 20,
+                                                          fontWeight:
+                                                              FontWeight.w900,
+                                                          letterSpacing: 1,
+                                                          shadows: [
+                                                            Shadow(
+                                                              color: Colors
+                                                                  .black54,
+                                                              blurRadius: 8,
+                                                            ),
+                                                          ],
                                                         ),
                                                       ),
-                                                    );
-                                                  },
+                                                    ),
+                                                  );
+                                                },
+                                              ),
+                                      ),
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                          18, 0, 18, 16),
+                                      child: SizedBox(
+                                        height: 118,
+                                        child: Row(
+                                          children: [
+                                            for (var i = 0; i < 3; i++)
+                                              Expanded(
+                                                child: Padding(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(horizontal: 6),
+                                                  child: _traySlot(i),
                                                 ),
+                                              ),
+                                          ],
                                         ),
                                       ),
-                                      Padding(
-                                        padding: const EdgeInsets.fromLTRB(
-                                            18, 0, 18, 16),
-                                        child: SizedBox(
-                                          height: 118,
-                                          child: Row(
-                                            children: [
-                                              for (var i = 0; i < 3; i++)
-                                                Expanded(
-                                                  child: Padding(
-                                                    padding: const EdgeInsets
-                                                        .symmetric(
-                                                        horizontal: 6),
-                                                    child: _traySlot(i),
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
-                          ),
-                          if (_dragIndex != null) _floatingPiece(),
-                          if (_over) _gameOver(),
-                        ],
-                      );
-                    },
-                  ),
+                            ),
+                          ],
+                        ),
+                        if (_dragIndex != null) _floatingPiece(),
+                        if (_over) _gameOver(),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -506,45 +493,43 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
 
   Widget _traySlot(int index) {
     final p = _tray[index];
-    return LiquidGlass(
-      isDark: true,
-      radius: 18,
-      padding: EdgeInsets.zero,
-      shadow: false,
-      tint: const Color(0xFF7C4DFF),
-      child: SizedBox(
-        height: 118,
-        child: p == null
-            ? null
-            : GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onPanStart: (d) => _startDrag(index, d.globalPosition),
-                onPanUpdate: (d) => _moveDrag(d.delta),
-                onPanEnd: (_) => _endDrag(),
-                onPanCancel: () {
-                  setState(() {
-                    _dragIndex = null;
-                    _ghost = [];
-                    _ghostValid = false;
-                  });
-                },
-                child: Opacity(
-                  opacity: _dragIndex == index ? 0.25 : 1,
-                  child: Center(
-                    child: SizedBox(
-                      width: p.w * min(22, 72 / max(p.w, p.h)),
-                      height: p.h * min(22, 72 / max(p.w, p.h)),
-                      child: CustomPaint(
-                        painter: _PiecePainter(
-                          piece: p,
-                          cell: min(22, 72 / max(p.w, p.h)),
-                        ),
+    return Container(
+      height: 118,
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.03),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white.withOpacity(0.07)),
+      ),
+      child: p == null
+          ? null
+          : GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanStart: (d) => _startDrag(index, d.globalPosition),
+              onPanUpdate: (d) => _moveDrag(d.delta),
+              onPanEnd: (_) => _endDrag(),
+              onPanCancel: () {
+                setState(() {
+                  _dragIndex = null;
+                  _ghost = [];
+                  _ghostValid = false;
+                });
+              },
+              child: Opacity(
+                opacity: _dragIndex == index ? 0.25 : 1,
+                child: Center(
+                  child: SizedBox(
+                    width: p.w * min(22, 72 / max(p.w, p.h)),
+                    height: p.h * min(22, 72 / max(p.w, p.h)),
+                    child: CustomPaint(
+                      painter: _PiecePainter(
+                        piece: p,
+                        cell: min(22, 72 / max(p.w, p.h)),
                       ),
                     ),
                   ),
                 ),
               ),
-      ),
+            ),
     );
   }
 
@@ -574,86 +559,90 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
       child: Container(
         color: Colors.black.withOpacity(0.62),
         child: Center(
-          child: SizedBox(
-            width: 340,
-            child: LiquidGlass(
-              isDark: true,
-              radius: 28,
-              padding: const EdgeInsets.all(24),
-              tint: const Color(0xFF7C4DFF),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'KEIN PLATZ MEHR',
-                    style: TextStyle(
-                      color: Color(0xFFFF5252),
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 2,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Text(
-                    '$_score',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 54,
-                      height: 1,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const Text(
-                    'PUNKTE',
-                    style: TextStyle(
-                      color: Colors.white54,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 3,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'BEST $_best',
-                    style: const TextStyle(
-                      color: Color(0xFFFFD54F),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: FilledButton.icon(
-                      onPressed: _restart,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF7C4DFF),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      icon: const Icon(Icons.replay_rounded),
-                      label: const Text(
-                        'NOCHMAL',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.5,
-                        ),
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text(
-                      'Menü',
-                      style: TextStyle(color: Colors.white54),
-                    ),
-                  ),
-                ],
+          child: Container(
+            width: 320,
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF1B2A4A), Color(0xFF0E1729)],
               ),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: Colors.white.withOpacity(0.14)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'KEIN PLATZ MEHR',
+                  style: TextStyle(
+                    color: Color(0xFFFF5252),
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 2,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  '$_score',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 54,
+                    height: 1,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const Text(
+                  'PUNKTE',
+                  style: TextStyle(
+                    color: Colors.white54,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 3,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'BEST $_best',
+                  style: const TextStyle(
+                    color: Color(0xFFFFD54F),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: FilledButton.icon(
+                    onPressed: _restart,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF7C4DFF),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    icon: const Icon(Icons.replay_rounded),
+                    label: const Text(
+                      'NOCHMAL',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.5,
+                      ),
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text(
+                    'Menü',
+                    style: TextStyle(color: Colors.white54),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

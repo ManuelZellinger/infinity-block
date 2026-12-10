@@ -6,8 +6,6 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../widgets/liquid_glass.dart';
-
 /// Infinity Run – Subway-Surfers-Stil
 ///
 /// Hochauflösende Vektor-Grafik (keine Pixel), drei Gleise, Züge, Barrieren,
@@ -251,119 +249,109 @@ class _PixelRunnerScreenState extends State<PixelRunnerScreen>
   }
 
   Widget _scoreBlock(_Game g) {
-    return LiquidGlass(
-      isDark: true,
-      radius: 18,
-      padding: const EdgeInsets.fromLTRB(12, 8, 14, 8),
-      shadow: false,
-      tint: const Color(0xFF4FC3F7),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'SCORE',
-            style: TextStyle(
-              color: Colors.white70,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 4,
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'SCORE',
+          style: TextStyle(
+            color: Colors.white70,
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 4,
           ),
-          Text(
-            _fmt(g.score.toInt()),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 40,
-              height: 1.05,
-              fontWeight: FontWeight.w900,
-              fontFeatures: [FontFeature.tabularFigures()],
-              shadows: [
-                Shadow(
-                    color: Color(0xAA000000),
-                    offset: Offset(0, 3),
-                    blurRadius: 8),
-                Shadow(
-                    color: Color(0x66000000),
-                    offset: Offset(0, 1),
-                    blurRadius: 2),
-              ],
-            ),
+        ),
+        Text(
+          _fmt(g.score.toInt()),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 40,
+            height: 1.05,
+            fontWeight: FontWeight.w900,
+            fontFeatures: [FontFeature.tabularFigures()],
+            shadows: [
+              Shadow(
+                  color: Color(0xAA000000),
+                  offset: Offset(0, 3),
+                  blurRadius: 8),
+              Shadow(
+                  color: Color(0x66000000),
+                  offset: Offset(0, 1),
+                  blurRadius: 2),
+            ],
           ),
-          Text(
-            'BEST ${_fmt(g.high)}',
-            style: const TextStyle(
-              color: Color(0xFFFFD54F),
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.4,
-              shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
-            ),
+        ),
+        Text(
+          'BEST ${_fmt(g.high)}',
+          style: const TextStyle(
+            color: Color(0xFFFFD54F),
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.4,
+            shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
   Widget _coinPill(_Game g) {
-    return LiquidGlass(
-      isDark: true,
-      radius: 21,
+    return Container(
+      height: 42,
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      shadow: false,
-      tint: const Color(0xFFFFC107),
-      child: SizedBox(
-        height: 42,
-        child: Row(children: [
-          Container(
-            width: 22,
-            height: 22,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [Color(0xFFFFF176), Color(0xFFFFC107), Color(0xFFE65100)],
-                stops: [0.0, 0.65, 1.0],
-              ),
-              boxShadow: [
-                BoxShadow(
-                    color: Color(0x66FFC107), blurRadius: 8, spreadRadius: 1),
-              ],
-            ),
-            child: const Center(
-              child: Text(
-                '∞',
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFF7A4A00),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 7),
-          Text(
-            '${g.coins}',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.w900,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
-          ),
-        ]),
+      decoration: BoxDecoration(
+        color: Colors.black.withOpacity(0.38),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Colors.white.withOpacity(0.14)),
       ),
+      child: Row(children: [
+        Container(
+          width: 22,
+          height: 22,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: RadialGradient(
+              colors: [Color(0xFFFFF176), Color(0xFFFFC107), Color(0xFFE65100)],
+              stops: [0.0, 0.65, 1.0],
+            ),
+            boxShadow: [
+              BoxShadow(
+                  color: Color(0x66FFC107), blurRadius: 8, spreadRadius: 1),
+            ],
+          ),
+          child: const Center(
+            child: Text(
+              '∞',
+              style: TextStyle(
+                fontSize: 13,
+                height: 1,
+                fontWeight: FontWeight.w900,
+                color: Color(0xFF7A4A00),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 7),
+        Text(
+          '${g.coins}',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+            fontFeatures: [FontFeature.tabularFigures()],
+          ),
+        ),
+      ]),
     );
   }
 
   Widget _roundButton({required IconData icon, VoidCallback? onTap}) {
-    return GestureDetector(
-      onTap: onTap,
-      child: LiquidGlass(
-        isDark: true,
-        radius: 21,
-        padding: EdgeInsets.zero,
-        shadow: false,
-        tint: const Color(0xFF4FC3F7),
+    return Material(
+      color: Colors.black.withOpacity(0.38),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
         child: SizedBox(
           width: 42,
           height: 42,
@@ -374,42 +362,41 @@ class _PixelRunnerScreenState extends State<PixelRunnerScreen>
   }
 
   Widget _powerChip(String label, double progress, Color color, IconData icon) {
-    return LiquidGlass(
-      isDark: true,
-      radius: 14,
+    return Container(
+      width: 130,
       padding: const EdgeInsets.fromLTRB(9, 7, 9, 8),
-      shadow: false,
-      tint: color,
-      child: SizedBox(
-        width: 112,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              Icon(icon, color: color, size: 15),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1,
-                ),
-              ),
-            ]),
-            const SizedBox(height: 5),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(
-                value: progress.clamp(0.0, 1.0),
-                minHeight: 4,
-                backgroundColor: Colors.white12,
-                valueColor: AlwaysStoppedAnimation<Color>(color),
+      decoration: BoxDecoration(
+        color: Colors.black.withOpacity(0.45),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withOpacity(0.6)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Icon(icon, color: color, size: 15),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                color: color,
+                fontSize: 11,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1,
               ),
             ),
-          ],
-        ),
+          ]),
+          const SizedBox(height: 5),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: progress.clamp(0.0, 1.0),
+              minHeight: 4,
+              backgroundColor: Colors.white12,
+              valueColor: AlwaysStoppedAnimation<Color>(color),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -422,12 +409,13 @@ class _PixelRunnerScreenState extends State<PixelRunnerScreen>
       child: Opacity(
         opacity: fade.clamp(0.0, 1.0),
         child: Center(
-          child: LiquidGlass(
-            isDark: true,
-            radius: 30,
+          child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            shadow: false,
-            tint: const Color(0xFF4FC3F7),
+            decoration: BoxDecoration(
+              color: Colors.black.withOpacity(0.4),
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(color: Colors.white.withOpacity(0.12)),
+            ),
             child: const Text(
               '← →  SPUR     ↑  SPRINGEN     ↓  ROLLEN',
               style: TextStyle(
@@ -491,12 +479,14 @@ class _PixelRunnerScreenState extends State<PixelRunnerScreen>
               const SizedBox(height: 42),
               Transform.translate(
                 offset: Offset(0, -5 * sin(g.time * 4)),
-                child: LiquidGlass(
-                  isDark: true,
-                  radius: 40,
+                child: Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-                  tint: const Color(0xFF4FC3F7),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.45),
+                    borderRadius: BorderRadius.circular(40),
+                    border: Border.all(color: Colors.white.withOpacity(0.3)),
+                  ),
                   child: const Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(Icons.keyboard_arrow_up_rounded,
                         color: Colors.white, size: 26),
@@ -526,113 +516,122 @@ class _PixelRunnerScreenState extends State<PixelRunnerScreen>
       child: Container(
         color: Colors.black.withOpacity(0.55),
         child: Center(
-          child: SizedBox(
-            width: 340,
-            child: LiquidGlass(
-              isDark: true,
-              radius: 28,
-              padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
-              tint: const Color(0xFF4FC3F7),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'GAME OVER',
-                    style: TextStyle(
-                      color: Color(0xFFFF5252),
-                      fontSize: 26,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 4,
-                    ),
+          child: Container(
+            width: 330,
+            padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF1B2A4A), Color(0xFF0E1729)],
+              ),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: Colors.white.withOpacity(0.14)),
+              boxShadow: const [
+                BoxShadow(
+                    color: Colors.black54,
+                    blurRadius: 30,
+                    offset: Offset(0, 14)),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'GAME OVER',
+                  style: TextStyle(
+                    color: Color(0xFFFF5252),
+                    fontSize: 26,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 4,
                   ),
-                  if (newBest) ...[
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFD54F).withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFFFD54F)),
-                      ),
-                      child: const Text(
-                        'NEUER REKORD!',
-                        style: TextStyle(
-                          color: Color(0xFFFFD54F),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 2,
-                        ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  Text(
-                    _fmt(g.score.toInt()),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 56,
-                      height: 1,
-                      fontWeight: FontWeight.w900,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'PUNKTE',
-                    style: TextStyle(
-                      color: Colors.white54,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 3,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      _stat('MÜNZEN', '${g.coins}', const Color(0xFFFFC107)),
-                      Container(width: 1, height: 34, color: Colors.white12),
-                      _stat('BEST', _fmt(g.high), const Color(0xFF4FC3F7)),
-                    ],
-                  ),
-                  const SizedBox(height: 22),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: FilledButton.icon(
-                      onPressed: () {
-                        _g.reset();
-                        HapticFeedback.mediumImpact();
-                      },
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF00BCD4),
-                        foregroundColor: Colors.black,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      icon: const Icon(Icons.replay_rounded),
-                      label: const Text(
-                        'NOCHMAL',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.5,
-                        ),
-                      ),
-                    ),
-                  ),
+                ),
+                if (newBest) ...[
                   const SizedBox(height: 6),
-                  TextButton.icon(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.home_rounded, size: 18),
-                    label: const Text('Menü'),
-                    style:
-                        TextButton.styleFrom(foregroundColor: Colors.white70),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFD54F).withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFFFD54F)),
+                    ),
+                    child: const Text(
+                      'NEUER REKORD!',
+                      style: TextStyle(
+                        color: Color(0xFFFFD54F),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 2,
+                      ),
+                    ),
                   ),
                 ],
-              ),
+                const SizedBox(height: 20),
+                Text(
+                  _fmt(g.score.toInt()),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 56,
+                    height: 1,
+                    fontWeight: FontWeight.w900,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'PUNKTE',
+                  style: TextStyle(
+                    color: Colors.white54,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 3,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    _stat('MÜNZEN', '${g.coins}', const Color(0xFFFFC107)),
+                    Container(width: 1, height: 34, color: Colors.white12),
+                    _stat('BEST', _fmt(g.high), const Color(0xFF4FC3F7)),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      _g.reset();
+                      HapticFeedback.mediumImpact();
+                    },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF00BCD4),
+                      foregroundColor: Colors.black,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    icon: const Icon(Icons.replay_rounded),
+                    label: const Text(
+                      'NOCHMAL',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.5,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                TextButton.icon(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.home_rounded, size: 18),
+                  label: const Text('Menü'),
+                  style: TextButton.styleFrom(foregroundColor: Colors.white70),
+                ),
+              ],
             ),
           ),
         ),
@@ -671,48 +670,39 @@ class _PixelRunnerScreenState extends State<PixelRunnerScreen>
       child: Container(
         color: Colors.black.withOpacity(0.6),
         child: Center(
-          child: SizedBox(
-            width: 320,
-            child: LiquidGlass(
-              isDark: true,
-              radius: 28,
-              padding: const EdgeInsets.all(24),
-              tint: const Color(0xFF4FC3F7),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'PAUSE',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 34,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 6,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton.icon(
-                    onPressed: g.togglePause,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF00BCD4),
-                      foregroundColor: Colors.black,
-                      minimumSize: const Size(220, 50),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    icon: const Icon(Icons.play_arrow_rounded),
-                    label: const Text('WEITER'),
-                  ),
-                  const SizedBox(height: 10),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Menü',
-                        style: TextStyle(color: Colors.white70)),
-                  ),
-                ],
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'PAUSE',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 34,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 6,
+                ),
               ),
-            ),
+              const SizedBox(height: 24),
+              FilledButton.icon(
+                onPressed: g.togglePause,
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF00BCD4),
+                  foregroundColor: Colors.black,
+                  minimumSize: const Size(220, 50),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const Text('WEITER'),
+              ),
+              const SizedBox(height: 10),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child:
+                    const Text('Menü', style: TextStyle(color: Colors.white70)),
+              ),
+            ],
           ),
         ),
       ),
