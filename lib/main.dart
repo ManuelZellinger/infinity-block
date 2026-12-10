@@ -8,6 +8,8 @@ import 'screens/leaderboard_screen.dart';
 import 'screens/pixel_runner_screen.dart';
 import 'screens/water_sort_screen.dart';
 import 'services/supabase_service.dart';
+import 'widgets/autumn_background.dart';
+import 'widgets/liquid_glass.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -225,6 +227,19 @@ class HomeScreen extends StatelessWidget {
             ],
           ),
         ),
+        GlassChip(
+          tint: const Color(0xFFF59E0B),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: const Text(
+            'AUTUMN',
+            style: TextStyle(
+              color: Color(0xFFFDE68A),
+              fontSize: 9,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1.4,
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -240,42 +255,11 @@ class _Background extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF0B1224), Color(0xFF070B16), Color(0xFF101A33)],
-          stops: [0.0, 0.55, 1.0],
+          colors: [Color(0xFF1B0E13), Color(0xFF2A1410), Color(0xFF100A0E)],
+          stops: [0.0, 0.5, 1.0],
         ),
       ),
-      child: Stack(
-        children: [
-          Positioned(
-            top: -140,
-            right: -120,
-            child: _glow(const Color(0xFF2979FF), 340),
-          ),
-          Positioned(
-            bottom: -160,
-            left: -140,
-            child: _glow(const Color(0xFF00BCD4), 380),
-          ),
-          Positioned(
-            top: 420,
-            left: -180,
-            child: _glow(const Color(0xFF7C4DFF), 300),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _glow(Color color, double size) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(
-          colors: [color.withOpacity(0.18), color.withOpacity(0)],
-        ),
-      ),
+      child: const AutumnBackground(intensity: 1),
     );
   }
 }
@@ -286,117 +270,112 @@ class _RunCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(28),
-        child: Container(
-          height: 196,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(28),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF0D47A1), Color(0xFF00838F), Color(0xFF00ACC1)],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF00BCD4).withOpacity(0.28),
-                blurRadius: 30,
-                offset: const Offset(0, 14),
-              ),
+    return GlassButton(
+      onTap: onTap,
+      radius: 28,
+      padding: EdgeInsets.zero,
+      tint: const Color(0xFF00ACC1),
+      child: Container(
+        height: 196,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              const Color(0xFF0D47A1).withOpacity(0.82),
+              const Color(0xFF00838F).withOpacity(0.55),
+              const Color(0xFF00ACC1).withOpacity(0.35),
             ],
-            border: Border.all(color: Colors.white.withOpacity(0.14)),
           ),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(28),
-                  child: CustomPaint(painter: _RailArtPainter()),
+        ),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(28),
+                child: CustomPaint(painter: _RailArtPainter()),
+              ),
+            ),
+            Positioned(
+              left: 20,
+              top: 18,
+              child: GlassChip(
+                tint: const Color(0xFFFFD54F),
+                radius: 20,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                child: const Text(
+                  'SUBWAY STYLE',
+                  style: TextStyle(
+                    color: Color(0xFFFFF3C4),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.2,
+                  ),
                 ),
               ),
-              Positioned(
-                left: 20,
-                top: 18,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFD54F),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text(
-                    'SUBWAY STYLE',
+            ),
+            const Positioned(
+              left: 20,
+              bottom: 26,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'INFINITY RUN',
                     style: TextStyle(
-                      color: Color(0xFF3E2723),
-                      fontSize: 10,
+                      color: Colors.white,
+                      fontSize: 30,
                       fontWeight: FontWeight.w900,
-                      letterSpacing: 1.2,
+                      letterSpacing: 0.5,
+                      shadows: [
+                        Shadow(color: Colors.black38, blurRadius: 10),
+                      ],
                     ),
                   ),
-                ),
-              ),
-              const Positioned(
-                left: 20,
-                bottom: 26,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'INFINITY RUN',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 30,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
-                        shadows: [
-                          Shadow(color: Colors.black38, blurRadius: 10),
-                        ],
-                      ),
+                  SizedBox(height: 2),
+                  Text(
+                    'Züge, Barrieren & Münzen',
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
                     ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Züge, Barrieren & Münzen',
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              Positioned(
-                right: 18,
-                bottom: 24,
-                child: Container(
+            ),
+            Positioned(
+              right: 18,
+              bottom: 24,
+              child: LiquidGlass(
+                isDark: true,
+                radius: 27,
+                padding: EdgeInsets.zero,
+                tint: const Color(0xFF80DEEA),
+                shadow: false,
+                child: const SizedBox(
                   width: 54,
                   height: 54,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.16),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white.withOpacity(0.3)),
-                  ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.arrow_forward_rounded,
                     color: Colors.white,
                     size: 26,
                   ),
                 ),
               ),
-              const Positioned(
-                right: 26,
-                top: 22,
-                child: Icon(
-                  Icons.directions_run_rounded,
-                  color: Colors.white24,
-                  size: 92,
-                ),
+            ),
+            const Positioned(
+              right: 26,
+              top: 22,
+              child: Icon(
+                Icons.directions_run_rounded,
+                color: Colors.white24,
+                size: 92,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -465,71 +444,62 @@ class _GameCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(24),
-        child: Container(
-          height: 158,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                colors[0].withOpacity(0.85),
-                colors[1].withOpacity(0.55),
-              ],
+    return GlassButton(
+      onTap: onTap,
+      radius: 24,
+      padding: EdgeInsets.zero,
+      tint: colors[0],
+      child: Container(
+        height: 158,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              colors[0].withOpacity(0.62),
+              colors[1].withOpacity(0.26),
+            ],
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: Colors.black.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.white.withOpacity(0.16)),
+              ),
+              child: Icon(icon, color: Colors.white, size: 26),
             ),
-            border: Border.all(color: Colors.white.withOpacity(0.16)),
-            boxShadow: [
-              BoxShadow(
-                color: colors[0].withOpacity(0.25),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
+            const Spacer(),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.3,
               ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.white.withOpacity(0.16)),
-                ),
-                child: Icon(icon, color: Colors.white, size: 26),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: Colors.white.withOpacity(0.75),
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
               ),
-              const Spacer(),
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.3,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white.withOpacity(0.75),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

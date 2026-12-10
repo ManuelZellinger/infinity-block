@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../widgets/autumn_background.dart';
+import '../widgets/liquid_glass.dart';
+
 /// Infinity Water – Water-Sort-Puzzle
 ///
 /// Reagenzgläser mit je 4 Farbschichten. Antippen zum Aufnehmen, zweites
@@ -302,26 +305,33 @@ class _WaterSortScreenState extends State<WaterSortScreen>
             colors: [Color(0xFF0A2233), Color(0xFF071018), Color(0xFF0D2A3A)],
           ),
         ),
-        child: SafeArea(
-          child: Stack(
-            children: [
-              Column(
+        child: Stack(
+          children: [
+            const Positioned.fill(
+              child: AutumnBackground(intensity: 0.35, glow: false),
+            ),
+            SafeArea(
+              child: Stack(
                 children: [
-                  _topBar(),
-                  Expanded(
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 620),
-                        child: _board(),
+                  Column(
+                    children: [
+                      _topBar(),
+                      Expanded(
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 620),
+                            child: _board(),
+                          ),
+                        ),
                       ),
-                    ),
+                      _bottomBar(),
+                    ],
                   ),
-                  _bottomBar(),
+                  if (_isWon()) _winOverlay(),
                 ],
               ),
-              if (_isWon()) _winOverlay(),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -360,13 +370,10 @@ class _WaterSortScreenState extends State<WaterSortScreen>
             ],
           ),
           const Spacer(),
-          Container(
+          GlassChip(
+            tint: const Color(0xFF4DD0E1),
+            radius: 14,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.06),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white.withOpacity(0.12)),
-            ),
             child: Column(
               children: [
                 Text(
@@ -550,37 +557,29 @@ class _WaterSortScreenState extends State<WaterSortScreen>
     VoidCallback? onTap,
   }) {
     final enabled = onTap != null;
-    return Material(
-      color: Colors.white.withOpacity(enabled ? 0.07 : 0.03),
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.white.withOpacity(0.1)),
+    return GlassButton(
+      onTap: onTap,
+      radius: 14,
+      shadow: false,
+      tint: const Color(0xFF4DD0E1),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        children: [
+          Icon(
+            icon,
+            size: 18,
+            color: enabled ? Colors.white70 : Colors.white24,
           ),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                size: 18,
-                color: enabled ? Colors.white70 : Colors.white24,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  color: enabled ? Colors.white70 : Colors.white24,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: enabled ? Colors.white70 : Colors.white24,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -598,77 +597,73 @@ class _WaterSortScreenState extends State<WaterSortScreen>
               curve: Curves.elasticOut,
               builder: (context, s, child) =>
                   Transform.scale(scale: s, child: child),
-              child: Container(
-                width: 310,
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFF12354A), Color(0xFF071018)],
+              child: SizedBox(
+                width: 330,
+                child: LiquidGlass(
+                  isDark: true,
+                  radius: 28,
+                  padding: const EdgeInsets.all(24),
+                  tint: const Color(0xFF4DD0E1),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.water_drop_rounded,
+                        color: Color(0xFF4DD0E1),
+                        size: 44,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'LEVEL $level GESCHAFFT',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '$moves Züge',
+                        style: const TextStyle(
+                          color: Colors.white54,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: FilledButton.icon(
+                          onPressed: _nextLevel,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF4DD0E1),
+                            foregroundColor: const Color(0xFF062A33),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                          icon: const Icon(Icons.arrow_forward_rounded),
+                          label: const Text(
+                            'WEITER',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text(
+                          'Menü',
+                          style: TextStyle(color: Colors.white54),
+                        ),
+                      ),
+                    ],
                   ),
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(color: const Color(0xFF4DD0E1)),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.water_drop_rounded,
-                      color: Color(0xFF4DD0E1),
-                      size: 44,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'LEVEL $level GESCHAFFT',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '$moves Züge',
-                      style: const TextStyle(
-                        color: Colors.white54,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: FilledButton.icon(
-                        onPressed: _nextLevel,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF4DD0E1),
-                          foregroundColor: const Color(0xFF062A33),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
-                        icon: const Icon(Icons.arrow_forward_rounded),
-                        label: const Text(
-                          'WEITER',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text(
-                        'Menü',
-                        style: TextStyle(color: Colors.white54),
-                      ),
-                    ),
-                  ],
                 ),
               ),
             ),
