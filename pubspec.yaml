@@ -20,6 +20,7 @@ dependencies:
   google_fonts: ^6.2.1
   sensors_plus: ^6.1.0
   share_plus: ^10.0.0
+  mapkit_flutter: ^0.6.2
 
 dev_dependencies:
   flutter_test:

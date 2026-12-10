@@ -2,6 +2,7 @@ import '../widgets/friend_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/app_settings.dart';
+import '../widgets/friends_map.dart';
 import '../widgets/liquid_glass.dart';
 
 class _Entry {
@@ -56,8 +57,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
           isLive: true),
       _Entry(name: 'Nova Fox', id: 'nova_fox42', score: 128400, isLive: true),
       _Entry(name: 'Pixel Knight', id: 'pixel_knight7', score: 110200),
-      _Entry(
-          name: 'Echo Storm', id: 'echo_storm3', score: 98500, isLive: true),
+      _Entry(name: 'Echo Storm', id: 'echo_storm3', score: 98500, isLive: true),
       _Entry(name: 'Lucky Dragon', id: 'lucky_dragon9', score: 87200),
       _Entry(name: 'Cosmic Velvet', id: 'cosmic_velvet1', score: 76000),
       _Entry(
@@ -162,7 +162,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
 
   List<_Entry> _byIds(Iterable<String> ids, List<_Entry> all) {
     final map = {for (final e in all) e.id: e};
-    return [for (final i in ids) if (map.containsKey(i)) map[i]!];
+    return [
+      for (final i in ids)
+        if (map.containsKey(i)) map[i]!
+    ];
   }
 
   @override
@@ -179,8 +182,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
         elevation: 0,
         title: Text('Infinity',
             style: TextStyle(color: isDark ? Colors.white : Colors.black87)),
-        iconTheme:
-            IconThemeData(color: isDark ? Colors.white : Colors.black87),
+        iconTheme: IconThemeData(color: isDark ? Colors.white : Colors.black87),
         bottom: TabBar(
           controller: _tabs,
           isScrollable: true,
@@ -201,13 +203,11 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
             child: LiquidGlass(
               isDark: isDark,
               radius: 28,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
               child: TextField(
                 controller: _search,
                 onChanged: (_) => setState(() {}),
-                style: TextStyle(
-                    color: isDark ? Colors.white : Colors.black87),
+                style: TextStyle(color: isDark ? Colors.white : Colors.black87),
                 decoration: InputDecoration(
                   border: InputBorder.none,
                   hintText: 'Search name, ID or rank',
@@ -237,7 +237,13 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
                   showAdd: false,
                 ),
                 _requests(s, isDark),
-                _mapPlaceholder(s, isDark),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: FriendsMap(
+                    friends: _mapFriends(),
+                    isDark: isDark,
+                  ),
+                ),
               ],
             ),
           ),
@@ -264,8 +270,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
           child: LiquidGlass(
             isDark: isDark,
             radius: 22,
-            padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Row(
               children: [
                 SizedBox(
@@ -330,8 +335,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
                         });
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                              content:
-                                  Text('Friend request sent to ${e.id}')),
+                              content: Text('Friend request sent to ${e.id}')),
                         );
                       },
                       icon: Icon(
@@ -424,59 +428,44 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
     );
   }
 
-  Widget _mapPlaceholder(AppSettings s, bool isDark) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: LiquidGlass(
-          isDark: isDark,
-          radius: 28,
-          padding: const EdgeInsets.all(20),
-          child: Text(
-            s.isCreator
-                ? ''
-                : 'Map: mutual friends with location visible only. No strangers.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: isDark ? Colors.white70 : Colors.black54),
-          ),
+  List<MapFriend> _mapFriends() {
+    const locations = <String, List<double>>{
+      'Manuel Zellinger (Creator)': [48.2082, 16.3738],
+      'Nova Fox': [48.2105, 16.3660],
+      'Pixel Knight': [48.2140, 16.3560],
+      'Echo Storm': [48.2010, 16.3790],
+      'Lucky Dragon': [48.2180, 16.3920],
+      'Cosmic Velvet': [48.1975, 16.3680],
+      'Turbo Quiet': [48.2115, 16.4070],
+      'Moon Pixel': [48.2050, 16.3520],
+    };
+    const colors = [
+      Color(0xFF00BCD4),
+      Color(0xFFFF9800),
+      Color(0xFF9C27B0),
+      Color(0xFF2196F3),
+      Color(0xFFE91E63),
+      Color(0xFF4CAF50),
+      Color(0xFFF44336),
+      Color(0xFFFFC107),
+    ];
+    final out = <MapFriend>[];
+    for (final e in _all) {
+      final loc = locations[e.name];
+      if (loc == null) continue;
+      out.add(
+        MapFriend(
+          id: e.id.replaceAll('@', ''),
+          name: e.name.replaceAll(' (Creator)', ''),
+          handle: e.id.replaceAll('@', ''),
+          score: e.score,
+          lat: loc[0],
+          lng: loc[1],
+          color: colors[out.length % colors.length],
+          live: e.isLive,
         ),
-      ),
-    );
-  }
-}
-
-class _DemoMapPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final bg = Paint()..color = const Color(0xFF1A2332);
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(
-            Offset.zero & size, const Radius.circular(16)),
-        bg);
-    final grid = Paint()
-      ..color = Colors.white.withOpacity(0.05)
-      ..strokeWidth = 1;
-    for (var i = 1; i < 8; i++) {
-      final x = size.width * i / 8;
-      final y = size.height * i / 8;
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+      );
     }
-    void pin(double nx, double ny, Color c) {
-      final o = Offset(size.width * nx, size.height * ny);
-      canvas.drawCircle(o, 7, Paint()..color = c);
-      canvas.drawCircle(o, 3, Paint()..color = Colors.white);
-    }
-
-    pin(0.3, 0.4, const Color(0xFF22C55E));
-    pin(0.55, 0.35, const Color(0xFF22C55E));
-    pin(0.7, 0.55, const Color(0xFF3B82F6));
-    pin(0.4, 0.65, const Color(0xFF3B82F6));
-    pin(0.2, 0.7, const Color(0xFFEF4444));
-    pin(0.8, 0.3, const Color(0xFFEF4444));
-    pin(0.6, 0.75, const Color(0xFFEF4444));
+    return out;
   }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
