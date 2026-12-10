@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'models/app_settings.dart';
 import 'screens/block_puzzle_screen.dart';
 import 'screens/fruit_merge_screen.dart';
+import 'screens/infinity_world_screen.dart';
 import 'screens/leaderboard_screen.dart';
 import 'screens/pixel_runner_screen.dart';
 import 'screens/water_sort_screen.dart';
@@ -144,10 +145,32 @@ class HomeScreen extends StatelessWidget {
                             ),
                           ],
                         ),
+                        const SizedBox(height: 22),
+                        const Text(
+                          'MORE GAMES',
+                          style: TextStyle(
+                            color: Colors.white54,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 2.4,
+                          ),
+                        ),
+                        const SizedBox(height: 9),
+                        _GameCard(
+                          title: 'INFINITY WORLD 2D',
+                          subtitle: 'Endlose Block-Sandbox',
+                          icon: Icons.public_rounded,
+                          colors: const [
+                            Color(0xFF00897B),
+                            Color(0xFF43A047),
+                          ],
+                          onTap: () =>
+                              _open(context, const InfinityWorldScreen()),
+                        ),
                         const SizedBox(height: 26),
                         const Center(
                           child: Text(
-                            'INFINITY BLOCK · 4 GAMES · 1 UNIVERSE',
+                            'INFINITY BLOCK · 5 GAMES · 1 UNIVERSE',
                             style: TextStyle(
                               color: Colors.white24,
                               fontSize: 10,
