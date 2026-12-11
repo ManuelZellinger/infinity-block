@@ -1,6 +1,6 @@
-import '../widgets/friend_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../models/app_settings.dart';
 import '../widgets/friends_map.dart';
 import '../widgets/liquid_glass.dart';
@@ -35,7 +35,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs;
   final _search = TextEditingController();
-  final _listCtrl = ScrollController();
   final _friendIds = <String>{};
   final _incoming = <String>{};
   final _outgoing = <String>{};
@@ -106,9 +105,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
       if (e.name.toLowerCase().contains(q)) return true;
       if (e.id.toLowerCase().contains(q)) return true;
       if (q == '∞' && e.isCreator) return true;
-      final idx = src.indexWhere((x) => x.id == e.id);
-      final place = e.isCreator ? 0 : idx;
-      if (int.tryParse(q) != null && int.parse(q) == place) return true;
       return false;
     }).toList();
   }
@@ -122,50 +118,12 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
     return Colors.white24;
   }
 
-  void _sendRequest(_Entry e) {
-    setState(() {
-      _outgoing.add(e.id);
-      _incoming.add(e.id);
-    });
-  }
-
-  void _acceptRequest(_Entry e) {
-    setState(() {
-      _incoming.remove(e.id);
-      _outgoing.remove(e.id);
-      _otherFriends.add(e.id);
-      _friendIds.add(e.id);
-    });
-  }
-
-  void _declineRequest(_Entry e) {
-    setState(() {
-      _incoming.remove(e.id);
-      _outgoing.remove(e.id);
-    });
-  }
-
-  void _promoteToClose(_Entry e) {
-    setState(() {
-      _otherFriends.remove(e.id);
-      _closeFriends.add(e.id);
-    });
-  }
-
   void _removeFriend(_Entry e) {
     setState(() {
       _otherFriends.remove(e.id);
       _closeFriends.remove(e.id);
       _friendIds.remove(e.id);
     });
-  }
-
-  List<_Entry> _byIds(Iterable<String> ids, List<_Entry> all) {
-    final map = {for (final e in all) e.id: e};
-    return [
-      for (final i in ids)
-        if (map.containsKey(i)) map[i]!
-    ];
   }
 
   @override
@@ -180,8 +138,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Text('Infinity',
-            style: TextStyle(color: isDark ? Colors.white : Colors.black87)),
+        title: Text(
+          'Infinity',
+          style: TextStyle(color: isDark ? Colors.white : Colors.black87),
+        ),
         iconTheme: IconThemeData(color: isDark ? Colors.white : Colors.black87),
         bottom: TabBar(
           controller: _tabs,
@@ -237,6 +197,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
                   showAdd: false,
                 ),
                 _requests(s, isDark),
+                // Map: full remaining height so MapKit / fallback always has size
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   child: FriendsMap(
@@ -255,6 +216,14 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
   Widget _list(List<_Entry> board, AppSettings s, bool isDark,
       {required bool showAdd}) {
     final meId = s.playerId;
+    if (board.isEmpty) {
+      return Center(
+        child: Text(
+          showAdd ? 'No players' : 'No friends yet',
+          style: TextStyle(color: isDark ? Colors.white54 : Colors.black45),
+        ),
+      );
+    }
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       itemCount: board.length,
@@ -348,7 +317,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
                       ),
                     )
                   else
-                    // Mistkübel
                     IconButton(
                       visualDensity: VisualDensity.compact,
                       tooltip: 'Entfernen',
@@ -438,6 +406,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
       'Cosmic Velvet': [48.1975, 16.3680],
       'Turbo Quiet': [48.2115, 16.4070],
       'Moon Pixel': [48.2050, 16.3520],
+      'Crystal Neon': [48.2155, 16.3705],
+      'Storm Echo': [48.2035, 16.3880],
     };
     const colors = [
       Color(0xFF00BCD4),
@@ -448,6 +418,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
       Color(0xFF4CAF50),
       Color(0xFFF44336),
       Color(0xFFFFC107),
+      Color(0xFF7C4DFF),
+      Color(0xFF26C6DA),
     ];
     final out = <MapFriend>[];
     for (final e in _all) {
