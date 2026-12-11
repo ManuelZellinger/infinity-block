@@ -31,23 +31,28 @@ class MapFriend {
   String get initials {
     final parts = name.trim().split(RegExp(r'\s+'));
     if (parts.isEmpty) return '?';
-    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
-    return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
-        .toUpperCase();
+    if (parts.length == 1) {
+      return parts.first.isEmpty
+          ? '?'
+          : parts.first.substring(0, 1).toUpperCase();
+    }
+    final a = parts.first.isEmpty ? '?' : parts.first.substring(0, 1);
+    final b = parts.last.isEmpty ? '' : parts.last.substring(0, 1);
+    return (a + b).toUpperCase();
   }
 }
 
-/// Apple Maps view of the friends' locations.
-///
-/// On iPhone, iPad and Mac this is a real MapKit map (`MKMapView`) with one
-/// pin per friend. On Android and the web, where MapKit does not exist, it
-/// falls back to a hand-drawn Apple-Maps-style map of Vienna so the feature
-/// is still usable and testable.
+/// Apple Maps of friends' locations.
+/// iOS/macOS: real MapKit. Other platforms: Vienna-style fallback map.
 class FriendsMap extends StatefulWidget {
   final List<MapFriend> friends;
   final bool isDark;
 
-  const FriendsMap({super.key, required this.friends, this.isDark = false});
+  const FriendsMap({
+    super.key,
+    required this.friends,
+    this.isDark = false,
+  });
 
   @override
   State<FriendsMap> createState() => _FriendsMapState();
@@ -55,22 +60,41 @@ class FriendsMap extends StatefulWidget {
 
 class _FriendsMapState extends State<FriendsMap> {
   int? _selected;
+  bool _forceFallback = false;
 
   bool get _supportsMapKit =>
+      !_forceFallback &&
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.iOS ||
           defaultTargetPlatform == TargetPlatform.macOS);
 
   @override
   Widget build(BuildContext context) {
-    return _supportsMapKit ? _mapKitMap() : _fallbackMap();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final h = constraints.maxHeight.isFinite && constraints.maxHeight > 120
+            ? constraints.maxHeight
+            : 420.0;
+        final w = constraints.maxWidth.isFinite && constraints.maxWidth > 80
+            ? constraints.maxWidth
+            : MediaQuery.sizeOf(context).width;
+
+        return SizedBox(
+          width: w,
+          height: h,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: _supportsMapKit ? _mapKitMap() : _fallbackMap(w, h),
+          ),
+        );
+      },
+    );
   }
 
-  // ── Real Apple Maps (iOS / macOS) ────────────────────────────────────────
-
   Widget _mapKitMap() {
+    final friends = widget.friends;
     final annotations = <MKPointAnnotation>{
-      for (final f in widget.friends)
+      for (final f in friends)
         MKPointAnnotation(
           id: MKAnnotationId(f.id),
           coordinate: CLLocationCoordinate2D(
@@ -87,87 +111,103 @@ class _FriendsMapState extends State<FriendsMap> {
         ),
     };
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: MKMapView(
-              initialCamera: MKMapCamera(
-                centerCoordinate: CLLocationCoordinate2D(
-                  latitude: 48.2075,
-                  longitude: 16.3770,
-                ),
-                distance: 5600,
+    // Center on average of friends, default Vienna
+    double lat = 48.2082;
+    double lng = 16.3738;
+    if (friends.isNotEmpty) {
+      lat = friends.map((f) => f.lat).reduce((a, b) => a + b) / friends.length;
+      lng = friends.map((f) => f.lng).reduce((a, b) => a + b) / friends.length;
+    }
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned.fill(
+          child: MKMapView(
+            initialCamera: MKMapCamera(
+              centerCoordinate: CLLocationCoordinate2D(
+                latitude: lat,
+                longitude: lng,
               ),
-              preferredConfiguration: const MKStandardMapConfiguration(
-                elevationStyle: MKMapElevationStyle.flat,
-                emphasisStyle: MKMapEmphasisStyle.muted,
-              ),
-              annotations: annotations,
-              isRotateEnabled: false,
-              isPitchEnabled: false,
-              showsCompass: false,
-              showsScale: true,
-              cameraZoomRange: MKCameraZoomRange(
-                minCenterCoordinateDistance: 900,
-                maxCenterCoordinateDistance: 40000,
-              ),
+              distance: friends.length <= 1 ? 4200 : 9000,
+            ),
+            preferredConfiguration: const MKStandardMapConfiguration(
+              elevationStyle: MKMapElevationStyle.flat,
+              emphasisStyle: MKMapEmphasisStyle.muted,
+            ),
+            annotations: annotations,
+            isRotateEnabled: true,
+            isPitchEnabled: false,
+            showsCompass: true,
+            showsScale: true,
+            cameraZoomRange: const MKCameraZoomRange(
+              minCenterCoordinateDistance: 600,
+              maxCenterCoordinateDistance: 80000,
             ),
           ),
-          Positioned(
-            top: 14,
-            left: 14,
-            child: _badge('APPLE MAPS · WIEN'),
+        ),
+        Positioned(
+          top: 14,
+          left: 14,
+          child: _badge('APPLE MAPS · ${friends.length} FREUNDE'),
+        ),
+        Positioned(
+          top: 14,
+          right: 14,
+          child: GestureDetector(
+            onTap: () => setState(() => _forceFallback = true),
+            child: _badge('FALLBACK'),
           ),
-        ],
-      ),
+        ),
+        if (_selected != null &&
+            _selected! >= 0 &&
+            _selected! < friends.length)
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 12,
+            child: _friendCard(friends[_selected!]),
+          ),
+      ],
     );
   }
 
-  // ── Apple-Maps-style fallback (Android / web) ────────────────────────────
-
-  Widget _fallbackMap() {
+  Widget _fallbackMap(double w, double h) {
     final friends = widget.friends;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final w = constraints.maxWidth;
-          final h = constraints.maxHeight;
-          return Stack(
-            children: [
-              Positioned.fill(
-                child: GestureDetector(
-                  onTap: () => setState(() => _selected = null),
-                  child: CustomPaint(
-                    painter: _ViennaMapPainter(isDark: widget.isDark),
-                  ),
-                ),
-              ),
-              for (var i = 0; i < friends.length; i++)
-                _pin(friends[i], i, w, h),
-              Positioned(
-                top: 14,
-                left: 14,
-                child: _badge('WIEN · ${friends.length} FREUNDE'),
-              ),
-              Positioned(
-                top: 14,
-                right: 14,
-                child: _compass(),
-              ),
-              if (_selected != null)
-                Positioned(
-                  left: 12,
-                  right: 12,
-                  bottom: 12,
-                  child: _friendCard(friends[_selected!]),
-                ),
-            ],
-          );
-        },
-      ),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned.fill(
+          child: GestureDetector(
+            onTap: () => setState(() => _selected = null),
+            child: CustomPaint(
+              painter: _ViennaMapPainter(isDark: widget.isDark),
+              size: Size(w, h),
+            ),
+          ),
+        ),
+        for (var i = 0; i < friends.length; i++)
+          _pin(friends[i], i, w, h),
+        Positioned(
+          top: 14,
+          left: 14,
+          child: _badge('KARTE · ${friends.length} FREUNDE'),
+        ),
+        Positioned(
+          top: 14,
+          right: 14,
+          child: _compass(),
+        ),
+        if (_selected != null &&
+            _selected! >= 0 &&
+            _selected! < friends.length)
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 12,
+            child: _friendCard(friends[_selected!]),
+          ),
+      ],
     );
   }
 
@@ -195,7 +235,7 @@ class _FriendsMapState extends State<FriendsMap> {
                   border: Border.all(color: Colors.white, width: 3),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.28),
+                      color: Colors.black.withOpacity(0.28),
                       blurRadius: selected ? 14 : 8,
                       offset: const Offset(0, 4),
                     ),
@@ -259,7 +299,7 @@ class _FriendsMapState extends State<FriendsMap> {
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.18),
+            color: Colors.black.withOpacity(0.18),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -385,7 +425,6 @@ class _FriendsMapState extends State<FriendsMap> {
   }
 }
 
-/// Linear projection for the demo map of Vienna.
 class _ViennaProjection {
   static const minLat = 48.19;
   static const maxLat = 48.23;
@@ -401,7 +440,6 @@ class _ViennaProjection {
 
 class _PinTailPainter extends CustomPainter {
   final Color color;
-
   _PinTailPainter(this.color);
 
   @override
@@ -419,11 +457,8 @@ class _PinTailPainter extends CustomPainter {
       oldDelegate.color != color;
 }
 
-/// A stylised Apple Maps look for Vienna: blocks, the Ringstraße, the Danube
-/// canal, parks and labels.
 class _ViennaMapPainter extends CustomPainter {
   final bool isDark;
-
   _ViennaMapPainter({required this.isDark});
 
   @override
@@ -446,7 +481,6 @@ class _ViennaMapPainter extends CustomPainter {
 
     canvas.drawRect(Offset.zero & size, Paint()..color = base);
 
-    // City blocks with street gaps.
     final cols = 11;
     final rows = 17;
     final gap = math.max(2.0, size.width * 0.007);
@@ -472,7 +506,6 @@ class _ViennaMapPainter extends CustomPainter {
       }
     }
 
-    // Parks.
     void parkRect(double l, double t, double r, double b) {
       final rect = Rect.fromLTRB(
         size.width * l,
@@ -486,12 +519,11 @@ class _ViennaMapPainter extends CustomPainter {
       );
     }
 
-    parkRect(0.18, 0.30, 0.30, 0.42); // Burggarten
-    parkRect(0.54, 0.55, 0.70, 0.68); // Stadtpark
-    parkRect(0.72, 0.17, 0.98, 0.45); // Prater
-    parkRect(0.30, 0.72, 0.38, 0.80); // Karlsplatz
+    parkRect(0.18, 0.30, 0.30, 0.42);
+    parkRect(0.54, 0.55, 0.70, 0.68);
+    parkRect(0.72, 0.17, 0.98, 0.45);
+    parkRect(0.30, 0.72, 0.38, 0.80);
 
-    // Danube canal, diagonal from top-centre to bottom-right.
     final canal = Path()
       ..moveTo(size.width * 0.52, -10)
       ..cubicTo(
@@ -527,7 +559,6 @@ class _ViennaMapPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round,
     );
 
-    // Main roads: Ringstraße as a rounded rectangle, plus a diagonal avenue.
     final ring = RRect.fromRectAndRadius(
       Rect.fromLTRB(
         size.width * 0.26,
@@ -570,7 +601,6 @@ class _ViennaMapPainter extends CustomPainter {
         ..strokeWidth = math.max(5.0, size.width * 0.013),
     );
 
-    // Labels.
     void text(String s, double nx, double ny, double sizePx,
         {Color? color,
         FontWeight weight = FontWeight.w700,
@@ -591,7 +621,7 @@ class _ViennaMapPainter extends CustomPainter {
     }
 
     text('WIEN', 0.05, 0.05, math.max(14.0, size.width * 0.034),
-        color: label.withValues(alpha: 0.75),
+        color: label.withOpacity(0.75),
         weight: FontWeight.w900,
         spacing: 2.5);
     text('Innere Stadt', 0.33, 0.52, math.max(9.0, size.width * 0.018));
@@ -600,8 +630,6 @@ class _ViennaMapPainter extends CustomPainter {
     text('Prater', 0.80, 0.29, math.max(9.0, size.width * 0.018));
     text('Donaukanal', 0.63, 0.52, math.max(8.0, size.width * 0.015),
         spacing: 0.8);
-    text('Burggarten', 0.19, 0.32, math.max(7.0, size.width * 0.013));
-    text('Stadtpark', 0.56, 0.57, math.max(7.0, size.width * 0.013));
   }
 
   @override
