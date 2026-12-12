@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/app_settings.dart';
+import '../services/game_server.dart';
 import '../widgets/friends_map.dart';
 import '../widgets/liquid_glass.dart';
 
@@ -39,34 +40,36 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
   final _incoming = <String>{};
   final _outgoing = <String>{};
 
-  late List<_Entry> _all;
+  List<_Entry> _all = [];
   final Set<String> _closeFriends = {};
   final Set<String> _otherFriends = {};
+  bool _loading = true;
+  String? _source; // 'server' | 'demo'
 
   @override
   void initState() {
     super.initState();
     _tabs = TabController(length: 4, vsync: this);
-    _all = [
-      _Entry(
-          name: 'Manuel Zellinger (Creator)',
-          id: '@manuelzellinger',
-          score: 12840,
-          isCreator: true,
-          isLive: true),
-      _Entry(name: 'Nova Fox', id: 'nova_fox42', score: 128400, isLive: true),
-      _Entry(name: 'Pixel Knight', id: 'pixel_knight7', score: 110200),
-      _Entry(name: 'Echo Storm', id: 'echo_storm3', score: 98500, isLive: true),
-      _Entry(name: 'Lucky Dragon', id: 'lucky_dragon9', score: 87200),
-      _Entry(name: 'Cosmic Velvet', id: 'cosmic_velvet1', score: 76000),
-      _Entry(
-          name: 'Turbo Quiet', id: 'turbo_quiet5', score: 65400, isLive: true),
-      _Entry(name: 'Moon Pixel', id: 'moon_pixel2', score: 54000),
-      _Entry(name: 'Crystal Neon', id: 'crystal_neon8', score: 43000),
-      _Entry(name: 'Storm Echo', id: 'storm_echo4', score: 32000),
-      for (var i = 11; i <= 40; i++)
-        _Entry(name: 'Player $i', id: 'player_$i', score: 30000 - i * 400),
-    ];
+    _loadBoard();
+  }
+
+  Future<void> _loadBoard() async {
+    setState(() => _loading = true);
+    final rows = await GameServer.leaderboard();
+    if (!mounted) return;
+    setState(() {
+      _all = rows
+          .map((r) => _Entry(
+                name: r.name,
+                id: r.id,
+                score: r.score,
+                isCreator: r.isCreator,
+                isLive: r.live,
+              ))
+          .toList();
+      _source = rows.isNotEmpty ? 'server/demo' : 'demo';
+      _loading = false;
+    });
   }
 
   @override
@@ -112,7 +115,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
   Color _markColor(_Entry e, bool isMe) {
     if (e.isCreator) return const Color(0xFFFFD60A);
     final friend = _friendIds.contains(e.id) || e.isFriend;
-    if (friend && e.isLive) return const Color(0xFF30D158);
     if (friend) return const Color(0xFF30D158);
     if (e.isLive) return const Color(0xFF64D2FF);
     return Colors.white24;
@@ -143,6 +145,13 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
           style: TextStyle(color: isDark ? Colors.white : Colors.black87),
         ),
         iconTheme: IconThemeData(color: isDark ? Colors.white : Colors.black87),
+        actions: [
+          IconButton(
+            tooltip: 'Aktualisieren',
+            onPressed: _loadBoard,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabs,
           isScrollable: true,
@@ -179,6 +188,19 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
               ),
             ),
           ),
+          if (_loading)
+            const LinearProgressIndicator(minHeight: 2)
+          else if (_source != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                'Quelle: GameServer (${GameServer.baseUrl})',
+                style: TextStyle(
+                  fontSize: 10,
+                  color: isDark ? Colors.white38 : Colors.black38,
+                ),
+              ),
+            ),
           Expanded(
             child: TabBarView(
               controller: _tabs,
@@ -197,7 +219,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
                   showAdd: false,
                 ),
                 _requests(s, isDark),
-                // Map: full remaining height so MapKit / fallback always has size
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   child: FriendsMap(
@@ -302,10 +323,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
                           _outgoing.add(e.id);
                           _incoming.add(e.id);
                         });
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                              content: Text('Friend request sent to ${e.id}')),
-                        );
                       },
                       icon: Icon(
                         _friendIds.contains(e.id)
@@ -319,18 +336,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
                   else
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      tooltip: 'Entfernen',
-                      onPressed: () {
-                        _removeFriend(e);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('${e.name} entfernt')),
-                        );
-                      },
-                      icon: const Icon(
-                        Icons.delete_outline,
-                        size: 20,
-                        color: Colors.redAccent,
-                      ),
+                      onPressed: () => _removeFriend(e),
+                      icon: const Icon(Icons.delete_outline,
+                          size: 20, color: Colors.redAccent),
                     ),
                 ],
               ],
@@ -364,28 +372,20 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      id,
-                      style: TextStyle(
-                          color: isDark ? Colors.white : Colors.black87),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      setState(() {
-                        _friendIds.add(id);
-                        _incoming.remove(id);
-                        _outgoing.remove(id);
-                        _otherFriends.add(id);
-                      });
-                    },
-                    child: const Text('Accept'),
+                    child: Text(id,
+                        style: TextStyle(
+                            color: isDark ? Colors.white : Colors.black87)),
                   ),
                   TextButton(
                     onPressed: () => setState(() {
+                      _friendIds.add(id);
                       _incoming.remove(id);
-                      _outgoing.remove(id);
+                      _otherFriends.add(id);
                     }),
+                    child: const Text('Accept'),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => _incoming.remove(id)),
                     child: const Text('Decline'),
                   ),
                 ],
@@ -406,8 +406,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
       'Cosmic Velvet': [48.1975, 16.3680],
       'Turbo Quiet': [48.2115, 16.4070],
       'Moon Pixel': [48.2050, 16.3520],
-      'Crystal Neon': [48.2155, 16.3705],
-      'Storm Echo': [48.2035, 16.3880],
     };
     const colors = [
       Color(0xFF00BCD4),
@@ -418,25 +416,21 @@ class _LeaderboardScreenState extends State<LeaderboardScreen>
       Color(0xFF4CAF50),
       Color(0xFFF44336),
       Color(0xFFFFC107),
-      Color(0xFF7C4DFF),
-      Color(0xFF26C6DA),
     ];
     final out = <MapFriend>[];
     for (final e in _all) {
       final loc = locations[e.name];
       if (loc == null) continue;
-      out.add(
-        MapFriend(
-          id: e.id.replaceAll('@', ''),
-          name: e.name.replaceAll(' (Creator)', ''),
-          handle: e.id.replaceAll('@', ''),
-          score: e.score,
-          lat: loc[0],
-          lng: loc[1],
-          color: colors[out.length % colors.length],
-          live: e.isLive,
-        ),
-      );
+      out.add(MapFriend(
+        id: e.id.replaceAll('@', ''),
+        name: e.name.replaceAll(' (Creator)', ''),
+        handle: e.id.replaceAll('@', ''),
+        score: e.score,
+        lat: loc[0],
+        lng: loc[1],
+        color: colors[out.length % colors.length],
+        live: e.isLive,
+      ));
     }
     return out;
   }
