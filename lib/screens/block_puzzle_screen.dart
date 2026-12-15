@@ -4,12 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../widgets/autumn_background.dart';
-
-/// Infinity Block – Puzzle im Block-Blast-Stil
-///
-/// 8×8-Raster, drei Formen in der Ablage, Drag & Drop mit Geister-Vorschau.
-/// Volle Reihen/Spalten platzen mit Animation, Combos geben Bonuspunkte.
+/// Infinity Block – 8×8, enge Blöcke (1 px), Drag & Drop, kein Overflow.
 class BlockPuzzleScreen extends StatefulWidget {
   const BlockPuzzleScreen({super.key});
 
@@ -18,6 +13,7 @@ class BlockPuzzleScreen extends StatefulWidget {
 }
 
 const int _n = 8;
+const double _gap = 1.0; // max. 1–2 px zwischen Blöcken
 
 const List<Color> _palette = [
   Color(0xFF4FC3F7),
@@ -30,6 +26,7 @@ const List<Color> _palette = [
   Color(0xFF26C6DA),
 ];
 
+/// Zelle: x = Spalte, y = Zeile
 class _Piece {
   final List<Point<int>> cells;
   final Color color;
@@ -55,10 +52,10 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
 
   int? _dragIndex;
   Offset _dragPos = Offset.zero;
-  List<Point<int>> _ghost = [];
+  List<Point<int>> _ghost = []; // (x=col, y=row)
   bool _ghostValid = false;
   Color _ghostColor = Colors.white;
-  double _cell = 44;
+  double _cell = 40;
   Offset _boardOrigin = Offset.zero;
   Offset _stackOrigin = Offset.zero;
 
@@ -68,12 +65,44 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
   String _banner = '';
   int _bannerKey = 0;
 
+  static final List<List<List<int>>> _templates = [
+    // 1
+    [[0, 0]],
+    // 2er
+    [[0, 0], [1, 0]],
+    [[0, 0], [0, 1]],
+    // 3er
+    [[0, 0], [1, 0], [2, 0]],
+    [[0, 0], [0, 1], [0, 2]],
+    [[0, 0], [1, 0], [0, 1]],
+    [[0, 0], [1, 0], [1, 1]],
+    // 4er
+    [[0, 0], [1, 0], [2, 0], [3, 0]],
+    [[0, 0], [0, 1], [0, 2], [0, 3]],
+    [[0, 0], [1, 0], [0, 1], [1, 1]],
+    [[0, 0], [1, 0], [2, 0], [2, 1]],
+    [[0, 1], [1, 1], [2, 1], [2, 0]],
+    // 6er / größere
+    [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]],
+    [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]],
+    // 9er
+    [
+      [0, 0], [1, 0], [2, 0],
+      [0, 1], [1, 1], [2, 1],
+      [0, 2], [1, 2], [2, 2],
+    ],
+    // schräg / L
+    [[0, 0], [0, 1], [0, 2], [1, 2]],
+    [[1, 0], [1, 1], [1, 2], [0, 2]],
+    [[0, 0], [1, 0], [2, 0], [0, 1]],
+  ];
+
   @override
   void initState() {
     super.initState();
     _clearAnim = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 280),
+      duration: const Duration(milliseconds: 260),
     )..addStatusListener((s) {
         if (s == AnimationStatus.completed) _finishClear();
       });
@@ -98,8 +127,7 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
     for (var i = 0; i < 3; i++) {
       _tray[i] = _randomPiece();
     }
-    // Mindestens eine Form soll passen.
-    for (var attempt = 0; attempt < 8; attempt++) {
+    for (var attempt = 0; attempt < 10; attempt++) {
       if (_tray.any((p) => p != null && _canPlaceAnywhere(p))) return;
       for (var i = 0; i < 3; i++) {
         _tray[i] = _randomPiece();
@@ -109,6 +137,7 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
 
   _Piece _randomPiece() {
     final raw = _templates[_rng.nextInt(_templates.length)];
+    // Template: [x, y] = Spalte, Zeile
     final cells = raw.map((c) => Point(c[0], c[1])).toList();
     return _Piece(cells, _palette[_rng.nextInt(_palette.length)]);
   }
@@ -167,7 +196,9 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
     final local = topLeft - _boardOrigin;
     final col = (local.dx / _cell).round();
     final row = (local.dy / _cell).round();
-    final cells = p.cells.map((c) => Point(row + c.y, col + c.x)).toList();
+    // Ghost-Punkte: x = Spalte, y = Zeile
+    final cells =
+        p.cells.map((c) => Point(col + c.x, row + c.y)).toList();
     var valid = true;
     for (final c in cells) {
       if (c.x < 0 || c.x >= _n || c.y < 0 || c.y >= _n) {
@@ -187,12 +218,11 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
     final index = _dragIndex;
     if (index == null) return;
     final p = _tray[index];
-    if (p != null && _ghostValid && _ghost.length == p.cells.length) {
-      final anchor = _ghost.first;
-      final row = anchor.y - p.cells.first.y;
-      final col = anchor.x - p.cells.first.x;
-      for (final c in p.cells) {
-        _board[row + c.y][col + c.x] = p.color;
+    if (p != null && _ghostValid && _ghost.isNotEmpty) {
+      for (final c in _ghost) {
+        if (c.y >= 0 && c.y < _n && c.x >= 0 && c.x < _n) {
+          _board[c.y][c.x] = p.color;
+        }
       }
       _tray[index] = null;
       _score += p.cells.length * 10;
@@ -226,7 +256,7 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
     final lines = rows.length + cols.length;
     final gained = lines * 100 * _combo;
     _score += gained;
-    _banner = lines > 1 ? '${lines}× COMBO! +$gained' : '+$gained';
+    _banner = lines > 1 ? '${lines}× COMBO +$gained' : '+$gained';
     _bannerKey++;
     HapticFeedback.heavyImpact();
     _clearAnim.forward(from: 0);
@@ -288,200 +318,142 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF070B16),
-      body: Stack(
-        children: [
-          const Positioned.fill(
-            child: AutumnBackground(intensity: 0.45),
-          ),
-          SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final boardSize = max(
-                      220.0,
-                      min(
-                        min(constraints.maxWidth - 32, 440.0),
-                        constraints.maxHeight - 330,
-                      ),
-                    );
-                    _cell = boardSize / _n;
-                    return Stack(
-                      key: _stackKey,
-                      clipBehavior: Clip.none,
+      backgroundColor: const Color(0xFF0B0F18),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                // Kein Overflow: Board bekommt den Rest der Höhe
+                final reserved = 210.0; // Top + Banner + Tray
+                final availH =
+                    max(200.0, constraints.maxHeight - reserved);
+                final availW = max(200.0, constraints.maxWidth - 24);
+                final boardSize = min(availW, min(availH, 420.0));
+                _cell = boardSize / _n;
+
+                return Stack(
+                  key: _stackKey,
+                  clipBehavior: Clip.none,
+                  children: [
+                    Column(
                       children: [
-                        Column(
-                          children: [
-                            _topBar(),
-                            Expanded(
-                              child: Center(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    SizedBox(
-                                      key: _boardKey,
-                                      width: boardSize,
-                                      height: boardSize,
-                                      child: AnimatedBuilder(
-                                        animation: _clearAnim,
-                                        builder: (context, _) {
-                                          return CustomPaint(
-                                            painter: _BoardPainter(
-                                              board: _board,
-                                              ghost: _ghost,
-                                              ghostValid: _ghostValid,
-                                              ghostColor: _ghostColor,
-                                              clearRows: _clearRows,
-                                              clearCols: _clearCols,
-                                              t: _clearAnim.value,
-                                              cell: _cell,
-                                            ),
-                                          );
-                                        },
+                        _topBar(),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              SizedBox(
+                                key: _boardKey,
+                                width: boardSize,
+                                height: boardSize,
+                                child: AnimatedBuilder(
+                                  animation: _clearAnim,
+                                  builder: (context, _) {
+                                    return CustomPaint(
+                                      painter: _BoardPainter(
+                                        board: _board,
+                                        ghost: _ghost,
+                                        ghostValid: _ghostValid,
+                                        ghostColor: _ghostColor,
+                                        clearRows: _clearRows,
+                                        clearCols: _clearCols,
+                                        t: _clearAnim.value,
+                                        cell: _cell,
                                       ),
-                                    ),
-                                    SizedBox(
-                                      height: 54,
-                                      child: Center(
-                                        child: _banner.isEmpty
-                                            ? const SizedBox.shrink()
-                                            : TweenAnimationBuilder<double>(
-                                                key: ValueKey(_bannerKey),
-                                                tween: Tween(begin: 0, end: 1),
-                                                duration: const Duration(
-                                                    milliseconds: 900),
-                                                builder: (context, v, _) {
-                                                  final opacity = v < 0.7
-                                                      ? 1.0
-                                                      : (1 - v) / 0.3;
-                                                  return Opacity(
-                                                    opacity:
-                                                        opacity.clamp(0.0, 1.0),
-                                                    child: Transform.scale(
-                                                      scale: 0.8 +
-                                                          0.3 * min(1, v * 3),
-                                                      child: Text(
-                                                        _banner,
-                                                        style: const TextStyle(
-                                                          color:
-                                                              Color(0xFFFFD54F),
-                                                          fontSize: 20,
-                                                          fontWeight:
-                                                              FontWeight.w900,
-                                                          letterSpacing: 1,
-                                                          shadows: [
-                                                            Shadow(
-                                                              color: Colors
-                                                                  .black54,
-                                                              blurRadius: 8,
-                                                            ),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  );
-                                                },
-                                              ),
-                                      ),
-                                    ),
-                                    Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                          18, 0, 18, 16),
-                                      child: SizedBox(
-                                        height: 118,
-                                        child: Row(
-                                          children: [
-                                            for (var i = 0; i < 3; i++)
-                                              Expanded(
-                                                child: Padding(
-                                                  padding: const EdgeInsets
-                                                      .symmetric(horizontal: 6),
-                                                  child: _traySlot(i),
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                                    );
+                                  },
                                 ),
                               ),
-                            ),
-                          ],
+                              SizedBox(
+                                height: 40,
+                                child: Center(
+                                  child: _banner.isEmpty
+                                      ? const SizedBox.shrink()
+                                      : Text(
+                                          key: ValueKey(_bannerKey),
+                                          _banner,
+                                          style: const TextStyle(
+                                            color: Color(0xFFFFD54F),
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                        ),
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                                child: SizedBox(
+                                  height: 100,
+                                  child: Row(
+                                    children: [
+                                      for (var i = 0; i < 3; i++)
+                                        Expanded(
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 4),
+                                            child: _traySlot(i),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        if (_dragIndex != null) _floatingPiece(),
-                        if (_over) _gameOver(),
                       ],
-                    );
-                  },
-                ),
-              ),
+                    ),
+                    if (_dragIndex != null) _floatingPiece(),
+                    if (_over) _gameOver(),
+                  ],
+                );
+              },
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _topBar() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 16, 0),
+      padding: const EdgeInsets.fromLTRB(4, 4, 8, 0),
       child: Row(
         children: [
           IconButton(
             onPressed: () => Navigator.of(context).pop(),
             icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
           ),
-          const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'INFINITY BLOCK',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.4,
-                ),
+          const Expanded(
+            child: Text(
+              'INFINITY BLOCK',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.2,
               ),
-              Text(
-                'Block-Puzzle',
-                style: TextStyle(
-                  color: Colors.white38,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 1.2,
-                ),
-              ),
-            ],
+            ),
           ),
-          const Spacer(),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '$_score',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 28,
-                  height: 1,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              Text(
-                'BEST $_best',
-                style: const TextStyle(
-                  color: Color(0xFFFFD54F),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.2,
-                ),
-              ),
-            ],
+          Text(
+            '$_score',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 24,
+              fontWeight: FontWeight.w900,
+            ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 8),
+          Text(
+            'BEST $_best',
+            style: const TextStyle(
+              color: Color(0xFFFFD54F),
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
           IconButton(
             onPressed: _restart,
             icon: const Icon(Icons.refresh_rounded, color: Colors.white54),
@@ -494,11 +466,10 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
   Widget _traySlot(int index) {
     final p = _tray[index];
     return Container(
-      height: 118,
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.03),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withOpacity(0.07)),
+        color: Colors.white.withOpacity(0.04),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white12),
       ),
       child: p == null
           ? null
@@ -515,16 +486,16 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
                 });
               },
               child: Opacity(
-                opacity: _dragIndex == index ? 0.25 : 1,
+                opacity: _dragIndex == index ? 0.2 : 1,
                 child: Center(
-                  child: SizedBox(
-                    width: p.w * min(22, 72 / max(p.w, p.h)),
-                    height: p.h * min(22, 72 / max(p.w, p.h)),
-                    child: CustomPaint(
-                      painter: _PiecePainter(
-                        piece: p,
-                        cell: min(22, 72 / max(p.w, p.h)),
-                      ),
+                  child: CustomPaint(
+                    size: Size(
+                      p.w * min(18.0, 64 / max(p.w, p.h)),
+                      p.h * min(18.0, 64 / max(p.w, p.h)),
+                    ),
+                    painter: _PiecePainter(
+                      piece: p,
+                      cell: min(18.0, 64 / max(p.w, p.h)),
                     ),
                   ),
                 ),
@@ -542,12 +513,9 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
       child: IgnorePointer(
         child: Opacity(
           opacity: 0.92,
-          child: SizedBox(
-            width: p.w * _cell,
-            height: p.h * _cell,
-            child: CustomPaint(
-              painter: _PiecePainter(piece: p, cell: _cell, floating: true),
-            ),
+          child: CustomPaint(
+            size: Size(p.w * _cell, p.h * _cell),
+            painter: _PiecePainter(piece: p, cell: _cell, floating: true),
           ),
         ),
       ),
@@ -557,90 +525,35 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
   Widget _gameOver() {
     return Positioned.fill(
       child: Container(
-        color: Colors.black.withOpacity(0.62),
+        color: Colors.black54,
         child: Center(
           child: Container(
-            width: 320,
-            padding: const EdgeInsets.all(24),
+            width: 280,
+            padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF1B2A4A), Color(0xFF0E1729)],
-              ),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: Colors.white.withOpacity(0.14)),
+              color: const Color(0xFF1A2233),
+              borderRadius: BorderRadius.circular(18),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
-                  'KEIN PLATZ MEHR',
+                  'GAME OVER',
                   style: TextStyle(
-                    color: Color(0xFFFF5252),
+                    color: Colors.white,
                     fontSize: 22,
                     fontWeight: FontWeight.w900,
-                    letterSpacing: 2,
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 8),
                 Text(
-                  '$_score',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 54,
-                    height: 1,
-                    fontWeight: FontWeight.w900,
-                  ),
+                  'Score $_score',
+                  style: const TextStyle(color: Colors.white70),
                 ),
-                const Text(
-                  'PUNKTE',
-                  style: TextStyle(
-                    color: Colors.white54,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 3,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'BEST $_best',
-                  style: const TextStyle(
-                    color: Color(0xFFFFD54F),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 22),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: FilledButton.icon(
-                    onPressed: _restart,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF7C4DFF),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    icon: const Icon(Icons.replay_rounded),
-                    label: const Text(
-                      'NOCHMAL',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.5,
-                      ),
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text(
-                    'Menü',
-                    style: TextStyle(color: Colors.white54),
-                  ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: _restart,
+                  child: const Text('Nochmal'),
                 ),
               ],
             ),
@@ -649,53 +562,6 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
       ),
     );
   }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Zeichnen
-// ─────────────────────────────────────────────────────────────────────────────
-
-Color _light(Color c) => Color.lerp(c, Colors.white, 0.35)!;
-Color _dark(Color c) => Color.lerp(c, Colors.black, 0.32)!;
-
-void _drawBlock(Canvas canvas, Rect rect, Color color, double scale) {
-  final r = Rect.fromCenter(
-    center: rect.center,
-    width: rect.width * scale,
-    height: rect.height * scale,
-  );
-  final rr = RRect.fromRectAndRadius(r, Radius.circular(r.width * 0.22));
-  canvas.drawRRect(
-    rr,
-    Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [_light(color), color, _dark(color)],
-        stops: const [0.0, 0.45, 1.0],
-      ).createShader(r),
-  );
-  // Glanz
-  canvas.drawRRect(
-    RRect.fromRectAndRadius(
-      Rect.fromLTWH(
-        r.left + r.width * 0.12,
-        r.top + r.height * 0.1,
-        r.width * 0.76,
-        r.height * 0.3,
-      ),
-      Radius.circular(r.width * 0.12),
-    ),
-    Paint()..color = Colors.white.withOpacity(0.28),
-  );
-  // Unterkante
-  canvas.drawLine(
-    Offset(r.left + r.width * 0.18, r.bottom - r.height * 0.1),
-    Offset(r.right - r.width * 0.18, r.bottom - r.height * 0.1),
-    Paint()
-      ..color = Colors.black.withOpacity(0.18)
-      ..strokeWidth = max(1.0, r.height * 0.05),
-  );
 }
 
 class _BoardPainter extends CustomPainter {
@@ -721,101 +587,77 @@ class _BoardPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final rr = RRect.fromRectAndRadius(rect, const Radius.circular(24));
-    canvas.drawRRect(
-      rr,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF16213E), Color(0xFF0B1224)],
-        ).createShader(rect),
+    // Hintergrund
+    final bg = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(12),
     );
-    canvas.drawRRect(
-      rr,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2
-        ..color = Colors.white.withOpacity(0.08),
-    );
+    canvas.drawRRect(bg, Paint()..color = const Color(0xFF121826));
 
+    final inner = cell - _gap;
     for (var r = 0; r < _n; r++) {
       for (var c = 0; c < _n; c++) {
-        final cr = Rect.fromLTWH(
-          c * cell + cell * 0.08,
-          r * cell + cell * 0.08,
-          cell * 0.84,
-          cell * 0.84,
+        final rect = Rect.fromLTWH(
+          c * cell + _gap / 2,
+          r * cell + _gap / 2,
+          inner,
+          inner,
         );
-        final cellRR = RRect.fromRectAndRadius(
-          cr,
-          Radius.circular(cell * 0.2),
-        );
-        canvas.drawRRect(
-          cellRR,
-          Paint()..color = const Color(0xFF1B2748),
-        );
-        canvas.drawRRect(
-          cellRR,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1
-            ..color = const Color(0xFF2A3A63).withOpacity(0.7),
-        );
-      }
-    }
+        final rr = RRect.fromRectAndRadius(rect, const Radius.circular(4));
 
-    // Geister-Vorschau
-    for (final p in ghost) {
-      if (p.x < 0 || p.x >= _n || p.y < 0 || p.y >= _n) continue;
-      final cr = Rect.fromLTWH(
-        p.x * cell + cell * 0.08,
-        p.y * cell + cell * 0.08,
-        cell * 0.84,
-        cell * 0.84,
-      );
-      final rr2 = RRect.fromRectAndRadius(cr, Radius.circular(cell * 0.2));
-      canvas.drawRRect(
-        rr2,
-        Paint()
-          ..color = ghostValid
-              ? ghostColor.withOpacity(0.35)
-              : Colors.redAccent.withOpacity(0.3),
-      );
-      canvas.drawRRect(
-        rr2,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6
-          ..color = ghostValid
-              ? Colors.white.withOpacity(0.7)
-              : Colors.redAccent.withOpacity(0.8),
-      );
-    }
-
-    // Blöcke
-    for (var r = 0; r < _n; r++) {
-      for (var c = 0; c < _n; c++) {
+        final clearing =
+            clearRows.contains(r) || clearCols.contains(c);
         final color = board[r][c];
-        if (color == null) continue;
-        final clearing = clearRows.contains(r) || clearCols.contains(c);
-        final scale = clearing ? (1 - t).clamp(0.0, 1.0) : 1.0;
-        if (scale <= 0.02) continue;
-        final cr = Rect.fromLTWH(
-          c * cell + cell * 0.04,
-          r * cell + cell * 0.04,
-          cell * 0.92,
-          cell * 0.92,
-        );
-        _drawBlock(canvas, cr, color, scale);
-        if (clearing) {
-          canvas.drawRect(
-            cr,
-            Paint()..color = Colors.white.withOpacity(0.5 * (1 - t)),
+
+        if (color != null) {
+          final paint = Paint()..color = color;
+          if (clearing) {
+            paint.color = color.withOpacity(1 - t);
+            canvas.save();
+            final cx = rect.center.dx;
+            final cy = rect.center.dy;
+            canvas.translate(cx, cy);
+            canvas.scale(1 - t * 0.4);
+            canvas.translate(-cx, -cy);
+            canvas.drawRRect(rr, paint);
+            canvas.restore();
+          } else {
+            // leichter 3D-Rand
+            canvas.drawRRect(rr, paint);
+            canvas.drawRRect(
+              rr,
+              Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 1
+                ..color = Colors.white.withOpacity(0.25),
+            );
+          }
+        } else {
+          canvas.drawRRect(
+            rr,
+            Paint()..color = Colors.white.withOpacity(0.04),
           );
         }
       }
+    }
+
+    // Ghost
+    for (final g in ghost) {
+      if (g.x < 0 || g.x >= _n || g.y < 0 || g.y >= _n) continue;
+      final rect = Rect.fromLTWH(
+        g.x * cell + _gap / 2,
+        g.y * cell + _gap / 2,
+        inner,
+        inner,
+      );
+      final rr = RRect.fromRectAndRadius(rect, const Radius.circular(4));
+      canvas.drawRRect(
+        rr,
+        Paint()
+          ..color = ghostValid
+              ? ghostColor.withOpacity(0.45)
+              : Colors.redAccent.withOpacity(0.35),
+      );
     }
   }
 
@@ -836,176 +678,28 @@ class _PiecePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (floating) {
-      canvas.drawShadow(
-        Path()
-          ..addRRect(RRect.fromRectAndRadius(
-            Rect.fromLTWH(0, 0, size.width, size.height),
-            Radius.circular(cell * 0.2),
-          )),
-        Colors.black,
-        10,
-        true,
+    final inner = cell - _gap;
+    for (final c in piece.cells) {
+      final rect = Rect.fromLTWH(
+        c.x * cell + _gap / 2,
+        c.y * cell + _gap / 2,
+        inner,
+        inner,
       );
-    }
-    for (final p in piece.cells) {
-      final cr = Rect.fromLTWH(
-        p.x * cell + cell * 0.04,
-        p.y * cell + cell * 0.04,
-        cell * 0.92,
-        cell * 0.92,
-      );
-      _drawBlock(canvas, cr, piece.color, 1);
+      final rr = RRect.fromRectAndRadius(rect, const Radius.circular(4));
+      canvas.drawRRect(rr, Paint()..color = piece.color);
+      if (floating) {
+        canvas.drawRRect(
+          rr,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5
+            ..color = Colors.white.withOpacity(0.5),
+        );
+      }
     }
   }
 
   @override
-  bool shouldRepaint(covariant _PiecePainter old) =>
-      old.piece != piece || old.cell != cell;
+  bool shouldRepaint(covariant _PiecePainter old) => true;
 }
-
-const List<List<List<int>>> _templates = [
-  [
-    [0, 0]
-  ],
-  [
-    [0, 0],
-    [0, 1]
-  ],
-  [
-    [0, 0],
-    [0, 1],
-    [0, 2]
-  ],
-  [
-    [0, 0],
-    [0, 1],
-    [0, 2],
-    [0, 3]
-  ],
-  [
-    [0, 0],
-    [0, 1],
-    [0, 2],
-    [0, 3],
-    [0, 4]
-  ],
-  [
-    [0, 0],
-    [1, 0]
-  ],
-  [
-    [0, 0],
-    [1, 0],
-    [2, 0]
-  ],
-  [
-    [0, 0],
-    [1, 0],
-    [2, 0],
-    [3, 0]
-  ],
-  [
-    [0, 0],
-    [1, 0],
-    [2, 0],
-    [3, 0],
-    [4, 0]
-  ],
-  [
-    [0, 0],
-    [0, 1],
-    [1, 0],
-    [1, 1]
-  ],
-  [
-    [0, 0],
-    [0, 1],
-    [0, 2],
-    [1, 0],
-    [1, 1],
-    [1, 2],
-    [2, 0],
-    [2, 1],
-    [2, 2]
-  ],
-  [
-    [0, 0],
-    [1, 0],
-    [2, 0],
-    [2, 1]
-  ],
-  [
-    [0, 0],
-    [0, 1],
-    [0, 2],
-    [1, 2]
-  ],
-  [
-    [0, 0],
-    [0, 1],
-    [1, 1],
-    [2, 1]
-  ],
-  [
-    [0, 0],
-    [1, 0],
-    [1, 1],
-    [1, 2]
-  ],
-  [
-    [0, 0],
-    [0, 1],
-    [0, 2],
-    [1, 0]
-  ],
-  [
-    [0, 0],
-    [0, 1],
-    [1, 0],
-    [2, 0]
-  ],
-  [
-    [0, 1],
-    [1, 0],
-    [1, 1],
-    [1, 2]
-  ],
-  [
-    [0, 0],
-    [0, 1],
-    [0, 2],
-    [1, 1]
-  ],
-  [
-    [0, 0],
-    [1, 0],
-    [1, 1],
-    [2, 0]
-  ],
-  [
-    [0, 1],
-    [1, 0],
-    [1, 1],
-    [2, 1]
-  ],
-  [
-    [0, 0],
-    [0, 1],
-    [1, 1],
-    [1, 2]
-  ],
-  [
-    [0, 1],
-    [0, 2],
-    [1, 0],
-    [1, 1]
-  ],
-  [
-    [0, 1],
-    [1, 0],
-    [1, 1],
-    [1, 2],
-    [2, 1]
-  ],
-];
