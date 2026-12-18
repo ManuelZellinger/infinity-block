@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Infinity Block – 8×8, enge Blöcke (1 px), Drag & Drop, kein Overflow.
+/// Infinity Block – Block-Blast-ähnliches 8×8 Puzzle.
+/// Enge Abstände (1 px), glänzende 3D-Blöcke, Drag & Drop, kein Overflow.
 class BlockPuzzleScreen extends StatefulWidget {
   const BlockPuzzleScreen({super.key});
 
@@ -13,25 +14,23 @@ class BlockPuzzleScreen extends StatefulWidget {
 }
 
 const int _n = 8;
-const double _gap = 1.0; // max. 1–2 px zwischen Blöcken
+const double _gap = 1.0;
 
 const List<Color> _palette = [
-  Color(0xFF4FC3F7),
+  Color(0xFF42A5F5),
   Color(0xFF66BB6A),
   Color(0xFFFFA726),
   Color(0xFFEF5350),
   Color(0xFFAB47BC),
-  Color(0xFFFFD54F),
+  Color(0xFFFFEE58),
   Color(0xFFEC407A),
   Color(0xFF26C6DA),
 ];
 
-/// Zelle: x = Spalte, y = Zeile
 class _Piece {
   final List<Point<int>> cells;
   final Color color;
   _Piece(this.cells, this.color);
-
   int get w => cells.map((p) => p.x).reduce(max) + 1;
   int get h => cells.map((p) => p.y).reduce(max) + 1;
 }
@@ -52,7 +51,7 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
 
   int? _dragIndex;
   Offset _dragPos = Offset.zero;
-  List<Point<int>> _ghost = []; // (x=col, y=row)
+  List<Point<int>> _ghost = [];
   bool _ghostValid = false;
   Color _ghostColor = Colors.white;
   double _cell = 40;
@@ -66,32 +65,25 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
   int _bannerKey = 0;
 
   static final List<List<List<int>>> _templates = [
-    // 1
     [[0, 0]],
-    // 2er
     [[0, 0], [1, 0]],
     [[0, 0], [0, 1]],
-    // 3er
     [[0, 0], [1, 0], [2, 0]],
     [[0, 0], [0, 1], [0, 2]],
     [[0, 0], [1, 0], [0, 1]],
     [[0, 0], [1, 0], [1, 1]],
-    // 4er
     [[0, 0], [1, 0], [2, 0], [3, 0]],
     [[0, 0], [0, 1], [0, 2], [0, 3]],
     [[0, 0], [1, 0], [0, 1], [1, 1]],
     [[0, 0], [1, 0], [2, 0], [2, 1]],
     [[0, 1], [1, 1], [2, 1], [2, 0]],
-    // 6er / größere
     [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]],
     [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]],
-    // 9er
     [
       [0, 0], [1, 0], [2, 0],
       [0, 1], [1, 1], [2, 1],
       [0, 2], [1, 2], [2, 2],
     ],
-    // schräg / L
     [[0, 0], [0, 1], [0, 2], [1, 2]],
     [[1, 0], [1, 1], [1, 2], [0, 2]],
     [[0, 0], [1, 0], [2, 0], [0, 1]],
@@ -137,7 +129,6 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
 
   _Piece _randomPiece() {
     final raw = _templates[_rng.nextInt(_templates.length)];
-    // Template: [x, y] = Spalte, Zeile
     final cells = raw.map((c) => Point(c[0], c[1])).toList();
     return _Piece(cells, _palette[_rng.nextInt(_palette.length)]);
   }
@@ -196,9 +187,7 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
     final local = topLeft - _boardOrigin;
     final col = (local.dx / _cell).round();
     final row = (local.dy / _cell).round();
-    // Ghost-Punkte: x = Spalte, y = Zeile
-    final cells =
-        p.cells.map((c) => Point(col + c.x, row + c.y)).toList();
+    final cells = p.cells.map((c) => Point(col + c.x, row + c.y)).toList();
     var valid = true;
     for (final c in cells) {
       if (c.x < 0 || c.x >= _n || c.y < 0 || c.y >= _n) {
@@ -279,9 +268,7 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
   }
 
   void _afterMove() {
-    if (_tray.every((p) => p == null)) {
-      _refill();
-    }
+    if (_tray.every((p) => p == null)) _refill();
     final anyMove = _tray.any((p) => p != null && _canPlaceAnywhere(p));
     if (!anyMove) {
       _over = true;
@@ -318,98 +305,126 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0F18),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                // Kein Overflow: Board bekommt den Rest der Höhe
-                final reserved = 210.0; // Top + Banner + Tray
-                final availH =
-                    max(200.0, constraints.maxHeight - reserved);
-                final availW = max(200.0, constraints.maxWidth - 24);
-                final boardSize = min(availW, min(availH, 420.0));
-                _cell = boardSize / _n;
+      backgroundColor: const Color(0xFF1A1035),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF2A1B5E), Color(0xFF1A1035), Color(0xFF0D0820)],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final reserved = 210.0;
+                  final availH = max(200.0, constraints.maxHeight - reserved);
+                  final availW = max(200.0, constraints.maxWidth - 24);
+                  final boardSize = min(availW, min(availH, 420.0));
+                  _cell = boardSize / _n;
 
-                return Stack(
-                  key: _stackKey,
-                  clipBehavior: Clip.none,
-                  children: [
-                    Column(
-                      children: [
-                        _topBar(),
-                        Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              SizedBox(
-                                key: _boardKey,
-                                width: boardSize,
-                                height: boardSize,
-                                child: AnimatedBuilder(
-                                  animation: _clearAnim,
-                                  builder: (context, _) {
-                                    return CustomPaint(
-                                      painter: _BoardPainter(
-                                        board: _board,
-                                        ghost: _ghost,
-                                        ghostValid: _ghostValid,
-                                        ghostColor: _ghostColor,
-                                        clearRows: _clearRows,
-                                        clearCols: _clearCols,
-                                        t: _clearAnim.value,
-                                        cell: _cell,
+                  return Stack(
+                    key: _stackKey,
+                    clipBehavior: Clip.none,
+                    children: [
+                      Column(
+                        children: [
+                          _topBar(),
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  key: _boardKey,
+                                  width: boardSize,
+                                  height: boardSize,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(16),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withOpacity(0.45),
+                                        blurRadius: 24,
+                                        offset: const Offset(0, 10),
                                       ),
-                                    );
-                                  },
-                                ),
-                              ),
-                              SizedBox(
-                                height: 40,
-                                child: Center(
-                                  child: _banner.isEmpty
-                                      ? const SizedBox.shrink()
-                                      : Text(
-                                          key: ValueKey(_bannerKey),
-                                          _banner,
-                                          style: const TextStyle(
-                                            color: Color(0xFFFFD54F),
-                                            fontSize: 18,
-                                            fontWeight: FontWeight.w900,
-                                          ),
-                                        ),
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                                child: SizedBox(
-                                  height: 100,
-                                  child: Row(
-                                    children: [
-                                      for (var i = 0; i < 3; i++)
-                                        Expanded(
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 4),
-                                            child: _traySlot(i),
-                                          ),
-                                        ),
                                     ],
                                   ),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(16),
+                                    child: AnimatedBuilder(
+                                      animation: _clearAnim,
+                                      builder: (context, _) {
+                                        return CustomPaint(
+                                          painter: _BoardPainter(
+                                            board: _board,
+                                            ghost: _ghost,
+                                            ghostValid: _ghostValid,
+                                            ghostColor: _ghostColor,
+                                            clearRows: _clearRows,
+                                            clearCols: _clearCols,
+                                            t: _clearAnim.value,
+                                            cell: _cell,
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ],
+                                SizedBox(
+                                  height: 40,
+                                  child: Center(
+                                    child: _banner.isEmpty
+                                        ? const SizedBox.shrink()
+                                        : Text(
+                                            key: ValueKey(_bannerKey),
+                                            _banner,
+                                            style: const TextStyle(
+                                              color: Color(0xFFFFD54F),
+                                              fontSize: 20,
+                                              fontWeight: FontWeight.w900,
+                                              shadows: [
+                                                Shadow(
+                                                  color: Colors.black54,
+                                                  blurRadius: 8,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                  ),
+                                ),
+                                Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                                  child: SizedBox(
+                                    height: 100,
+                                    child: Row(
+                                      children: [
+                                        for (var i = 0; i < 3; i++)
+                                          Expanded(
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 4),
+                                              child: _traySlot(i),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                    if (_dragIndex != null) _floatingPiece(),
-                    if (_over) _gameOver(),
-                  ],
-                );
-              },
+                        ],
+                      ),
+                      if (_dragIndex != null) _floatingPiece(),
+                      if (_over) _gameOver(),
+                    ],
+                  );
+                },
+              ),
             ),
           ),
         ),
@@ -419,12 +434,13 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
 
   Widget _topBar() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 4, 8, 0),
+      padding: const EdgeInsets.fromLTRB(4, 8, 12, 4),
       child: Row(
         children: [
           IconButton(
             onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                color: Colors.white70, size: 20),
           ),
           const Expanded(
             child: Text(
@@ -433,16 +449,23 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
                 color: Colors.white,
                 fontSize: 15,
                 fontWeight: FontWeight.w900,
-                letterSpacing: 1.2,
+                letterSpacing: 1.4,
               ),
             ),
           ),
-          Text(
-            '$_score',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 24,
-              fontWeight: FontWeight.w900,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              '$_score',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -450,7 +473,7 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
             'BEST $_best',
             style: const TextStyle(
               color: Color(0xFFFFD54F),
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -467,9 +490,9 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
     final p = _tray[index];
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.04),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white12),
+        color: Colors.white.withOpacity(0.06),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white.withOpacity(0.1)),
       ),
       child: p == null
           ? null
@@ -486,7 +509,7 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
                 });
               },
               child: Opacity(
-                opacity: _dragIndex == index ? 0.2 : 1,
+                opacity: _dragIndex == index ? 0.15 : 1,
                 child: Center(
                   child: CustomPaint(
                     size: Size(
@@ -512,7 +535,7 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
       top: _dragPos.dy - _stackOrigin.dy,
       child: IgnorePointer(
         child: Opacity(
-          opacity: 0.92,
+          opacity: 0.95,
           child: CustomPaint(
             size: Size(p.w * _cell, p.h * _cell),
             painter: _PiecePainter(piece: p, cell: _cell, floating: true),
@@ -529,10 +552,11 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
         child: Center(
           child: Container(
             width: 280,
-            padding: const EdgeInsets.all(22),
+            padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: const Color(0xFF1A2233),
-              borderRadius: BorderRadius.circular(18),
+              color: const Color(0xFF2A1B5E),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.white24),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -541,17 +565,20 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
                   'GAME OVER',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 22,
+                    fontSize: 24,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   'Score $_score',
-                  style: const TextStyle(color: Colors.white70),
+                  style: const TextStyle(color: Colors.white70, fontSize: 16),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
                 FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF7C4DFF),
+                  ),
                   onPressed: _restart,
                   child: const Text('Nochmal'),
                 ),
@@ -562,6 +589,48 @@ class _BlockPuzzleScreenState extends State<BlockPuzzleScreen>
       ),
     );
   }
+}
+
+/// Block-Blast-ähnliche glänzende 3D-Zellen
+void _drawGlossyBlock(Canvas canvas, RRect rr, Color color, {double opacity = 1}) {
+  final c = color.withOpacity(opacity);
+  canvas.drawRRect(rr, Paint()..color = c);
+
+  // Highlight oben
+  final highlight = Rect.fromLTWH(
+    rr.left + 2,
+    rr.top + 2,
+    rr.width - 4,
+    rr.height * 0.35,
+  );
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(highlight, const Radius.circular(3)),
+    Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Colors.white.withOpacity(0.45 * opacity),
+          Colors.white.withOpacity(0.05 * opacity),
+        ],
+      ).createShader(highlight),
+  );
+
+  // dunkler Rand unten
+  canvas.drawRRect(
+    rr,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = Colors.black.withOpacity(0.25 * opacity),
+  );
+  canvas.drawRRect(
+    rr,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8
+      ..color = Colors.white.withOpacity(0.2 * opacity),
+  );
 }
 
 class _BoardPainter extends CustomPainter {
@@ -587,12 +656,10 @@ class _BoardPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Hintergrund
-    final bg = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      const Radius.circular(12),
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(16)),
+      Paint()..color = const Color(0xFF15102A),
     );
-    canvas.drawRRect(bg, Paint()..color = const Color(0xFF121826));
 
     final inner = cell - _gap;
     for (var r = 0; r < _n; r++) {
@@ -603,45 +670,32 @@ class _BoardPainter extends CustomPainter {
           inner,
           inner,
         );
-        final rr = RRect.fromRectAndRadius(rect, const Radius.circular(4));
-
-        final clearing =
-            clearRows.contains(r) || clearCols.contains(c);
+        final rr = RRect.fromRectAndRadius(rect, const Radius.circular(5));
+        final clearing = clearRows.contains(r) || clearCols.contains(c);
         final color = board[r][c];
 
         if (color != null) {
-          final paint = Paint()..color = color;
           if (clearing) {
-            paint.color = color.withOpacity(1 - t);
             canvas.save();
             final cx = rect.center.dx;
             final cy = rect.center.dy;
             canvas.translate(cx, cy);
-            canvas.scale(1 - t * 0.4);
+            canvas.scale(1 - t * 0.5);
             canvas.translate(-cx, -cy);
-            canvas.drawRRect(rr, paint);
+            _drawGlossyBlock(canvas, rr, color, opacity: 1 - t);
             canvas.restore();
           } else {
-            // leichter 3D-Rand
-            canvas.drawRRect(rr, paint);
-            canvas.drawRRect(
-              rr,
-              Paint()
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = 1
-                ..color = Colors.white.withOpacity(0.25),
-            );
+            _drawGlossyBlock(canvas, rr, color);
           }
         } else {
           canvas.drawRRect(
             rr,
-            Paint()..color = Colors.white.withOpacity(0.04),
+            Paint()..color = Colors.white.withOpacity(0.045),
           );
         }
       }
     }
 
-    // Ghost
     for (final g in ghost) {
       if (g.x < 0 || g.x >= _n || g.y < 0 || g.y >= _n) continue;
       final rect = Rect.fromLTWH(
@@ -650,12 +704,12 @@ class _BoardPainter extends CustomPainter {
         inner,
         inner,
       );
-      final rr = RRect.fromRectAndRadius(rect, const Radius.circular(4));
+      final rr = RRect.fromRectAndRadius(rect, const Radius.circular(5));
       canvas.drawRRect(
         rr,
         Paint()
           ..color = ghostValid
-              ? ghostColor.withOpacity(0.45)
+              ? ghostColor.withOpacity(0.4)
               : Colors.redAccent.withOpacity(0.35),
       );
     }
@@ -687,16 +741,7 @@ class _PiecePainter extends CustomPainter {
         inner,
       );
       final rr = RRect.fromRectAndRadius(rect, const Radius.circular(4));
-      canvas.drawRRect(rr, Paint()..color = piece.color);
-      if (floating) {
-        canvas.drawRRect(
-          rr,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.5
-            ..color = Colors.white.withOpacity(0.5),
-        );
-      }
+      _drawGlossyBlock(canvas, rr, piece.color);
     }
   }
 
