@@ -43,7 +43,6 @@ class MapFriend {
 }
 
 /// Freunde-Karte mit echtem Apple MapKit (kein API-Key nötig).
-/// Standort: showsUserLocation nach Apple Setup-Doku von mapkit_flutter.
 class FriendsMap extends StatefulWidget {
   final List<MapFriend> friends;
   final bool isDark;
@@ -124,7 +123,6 @@ class _FriendsMapState extends State<FriendsMap> {
         ),
     };
 
-    // Linz / Österreich als Default, sonst Mittelpunkt der Freunde
     double lat = 48.3069;
     double lng = 14.2858;
     if (friends.isNotEmpty) {
@@ -132,7 +130,6 @@ class _FriendsMapState extends State<FriendsMap> {
       lng = friends.map((f) => f.lng).reduce((a, b) => a + b) / friends.length;
     }
 
-    // MKCameraZoomRange ist NICHT const (Build-Fehler sonst)
     final zoomRange = MKCameraZoomRange(
       minCenterCoordinateDistance: 400,
       maxCenterCoordinateDistance: 120000,
@@ -151,18 +148,16 @@ class _FriendsMapState extends State<FriendsMap> {
               distance: friends.length <= 1 ? 3500 : 8000,
             ),
             preferredConfiguration: const MKStandardMapConfiguration(
-              elevationStyle: MKMapElevationStyle.realistic,
-              emphasisStyle: MKMapEmphasisStyle.defaultStyle,
+              elevationStyle: MKMapElevationStyle.flat,
+              emphasisStyle: MKMapEmphasisStyle.muted,
             ),
             annotations: annotations,
             isRotateEnabled: true,
             isPitchEnabled: false,
             showsCompass: true,
             showsScale: true,
-            // Apple MapKit – eigener Standort (kein API-Key)
             showsUserLocation: true,
             showsUserTrackingButton: true,
-            userTrackingMode: MKUserTrackingMode.none,
             cameraZoomRange: zoomRange,
           ),
         ),
