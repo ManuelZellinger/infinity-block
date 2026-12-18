@@ -46,7 +46,7 @@ class InfinityBlockApp extends StatelessWidget {
   }
 }
 
-/// Drei klare Fenster: Home · Spiele · Map
+/// Home · Spiele · Map
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -72,7 +72,7 @@ class _MainShellState extends State<MainShell> {
       bottomNavigationBar: NavigationBar(
         height: 64,
         backgroundColor: const Color(0xFF121826),
-        indicatorColor: const Color(0xFF00BCD4).withOpacity(0.2),
+        indicatorColor: const Color(0xFF00BCD4).withOpacity(0.22),
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
@@ -111,11 +111,11 @@ class _HomeTab extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    const Text(
                       'Infinity Games',
                       style: TextStyle(
                         color: Colors.white,
@@ -123,10 +123,12 @@ class _HomeTab extends StatelessWidget {
                         fontWeight: FontWeight.w900,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
-                      'Home',
-                      style: TextStyle(color: Colors.white54, fontSize: 13),
+                      s.hasPro
+                          ? 'Pro aktiv · unbegrenzte Spielzeit'
+                          : 'Free · noch ${s.minutesLeft} Min.',
+                      style: const TextStyle(color: Colors.white54, fontSize: 13),
                     ),
                   ],
                 ),
@@ -141,11 +143,37 @@ class _HomeTab extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 18),
+          _sectionTitle('Schnellstart'),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _quickPlay(
+                  context,
+                  'Block',
+                  Icons.grid_view_rounded,
+                  const Color(0xFF7C4DFF),
+                  'block',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _quickPlay(
+                  context,
+                  'Run',
+                  Icons.directions_run_rounded,
+                  const Color(0xFF00ACC1),
+                  'run',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
           _sectionTitle('Zuletzt gespielt'),
           const SizedBox(height: 10),
           if (s.recentGameIds.isEmpty)
             const Text(
-              'Noch nichts gespielt',
+              'Noch nichts gespielt – starte unter Spiele',
               style: TextStyle(color: Colors.white38),
             )
           else
@@ -154,11 +182,16 @@ class _HomeTab extends StatelessWidget {
               runSpacing: 8,
               children: [
                 for (final id in s.recentGameIds.take(6))
-                  _chip(id, () => _openGame(context, id)),
+                  ActionChip(
+                    label: Text(_label(id)),
+                    onPressed: () => _openGame(context, id),
+                    backgroundColor: Colors.white10,
+                    labelStyle: const TextStyle(color: Colors.white),
+                  ),
               ],
             ),
           const SizedBox(height: 22),
-          _sectionTitle('Freunde'),
+          _sectionTitle('Freunde & Rangliste'),
           const SizedBox(height: 10),
           LiquidGlass(
             isDark: true,
@@ -166,11 +199,11 @@ class _HomeTab extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             child: Row(
               children: [
-                const Icon(Icons.people_alt_rounded, color: Colors.cyanAccent),
+                const Icon(Icons.emoji_events_rounded, color: Color(0xFFFFD54F)),
                 const SizedBox(width: 12),
                 const Expanded(
                   child: Text(
-                    'Freunde & Anfragen',
+                    'Infinity Rangliste & Freunde',
                     style: TextStyle(
                         color: Colors.white, fontWeight: FontWeight.w600),
                   ),
@@ -186,7 +219,7 @@ class _HomeTab extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 22),
-          _sectionTitle('Pro'),
+          _sectionTitle('Pro & KI'),
           const SizedBox(height: 10),
           LiquidGlass(
             isDark: true,
@@ -201,7 +234,7 @@ class _HomeTab extends StatelessWidget {
                   child: Text(
                     s.hasPro
                         ? 'KI: Spiel erstellen & Chat'
-                        : 'Nur mit Pro · Spiel per Beschreibung',
+                        : 'Mit Pro oder Creator-Code freischalten',
                     style: const TextStyle(
                         color: Colors.white, fontWeight: FontWeight.w600),
                   ),
@@ -230,12 +263,32 @@ class _HomeTab extends StatelessWidget {
         ),
       );
 
-  Widget _chip(String id, VoidCallback onTap) {
-    return ActionChip(
-      label: Text(_label(id)),
-      onPressed: onTap,
-      backgroundColor: Colors.white10,
-      labelStyle: const TextStyle(color: Colors.white),
+  Widget _quickPlay(
+    BuildContext context,
+    String label,
+    IconData icon,
+    Color color,
+    String id,
+  ) {
+    return Material(
+      color: color.withOpacity(0.2),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => _openGame(context, id),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 18),
+          child: Column(
+            children: [
+              Icon(icon, color: color, size: 28),
+              const SizedBox(height: 6),
+              Text(label,
+                  style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.w800)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -254,22 +307,25 @@ class _GamesTabState extends State<_GamesTab> {
   String _q = '';
 
   static const _official = [
-    _GameInfo('run', 'Infinity Run', 'Runner', Icons.directions_run_rounded,
-        Color(0xFF00ACC1), mine: true, popular: 100),
-    _GameInfo('block', 'Infinity Block', 'Puzzle', Icons.grid_view_rounded,
-        Color(0xFF7C4DFF), mine: true, popular: 95),
-    _GameInfo('water', 'Infinity Water', 'Sortieren', Icons.science_rounded,
-        Color(0xFF26C6DA), mine: true, popular: 88),
-    _GameInfo('fruit', 'Fruit Merge', 'Merge', Icons.filter_vintage_rounded,
-        Color(0xFFFF7043), mine: true, popular: 82),
+    _GameInfo('block', 'Infinity Block', 'Puzzle · Block Blast Style',
+        Icons.grid_view_rounded, Color(0xFF7C4DFF),
+        mine: true, popular: 100),
+    _GameInfo('run', 'Infinity Run', 'Runner · 3 Spuren',
+        Icons.directions_run_rounded, Color(0xFF00ACC1),
+        mine: true, popular: 96),
+    _GameInfo('water', 'Infinity Water', 'Sortieren',
+        Icons.science_rounded, Color(0xFF26C6DA),
+        mine: true, popular: 88),
+    _GameInfo('fruit', 'Fruit Merge', 'Merge',
+        Icons.filter_vintage_rounded, Color(0xFFFF7043),
+        mine: true, popular: 82),
   ];
 
-  // Community-Platzhalter (später Server)
   static const _community = [
     _GameInfo('c1', 'Neon Dash', 'Community', Icons.bolt, Color(0xFFFFC107),
         popular: 40),
-    _GameInfo('c2', 'Quiet Maze', 'Community', Icons.grid_4x4, Color(0xFF66BB6A),
-        popular: 22),
+    _GameInfo('c2', 'Quiet Maze', 'Community', Icons.grid_4x4,
+        Color(0xFF66BB6A), popular: 22),
   ];
 
   @override
@@ -346,7 +402,7 @@ class _GamesTabState extends State<_GamesTab> {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
               children: [
                 const Text(
-                  'DEINE / OFFIZIELL',
+                  'OFFIZIELL',
                   style: TextStyle(
                     color: Colors.white54,
                     fontSize: 11,
@@ -358,7 +414,7 @@ class _GamesTabState extends State<_GamesTab> {
                 for (final g in mine) _gameTile(context, g),
                 const SizedBox(height: 18),
                 const Text(
-                  'WEITERE (Beliebtheit)',
+                  'WEITERE',
                   style: TextStyle(
                     color: Colors.white54,
                     fontSize: 11,
@@ -385,8 +441,16 @@ class _GamesTabState extends State<_GamesTab> {
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: () {
-            context.read<AppSettings>().markPlayed(g.id);
-            _openGame(context, g.id);
+            if (g.mine) {
+              context.read<AppSettings>().markPlayed(g.id);
+              _openGame(context, g.id);
+            } else {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Community-Spiel – Demo'),
+                ),
+              );
+            }
           },
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -414,8 +478,7 @@ class _GamesTabState extends State<_GamesTab> {
                         ),
                       ),
                       Text(
-                        g.subtitle +
-                            (g.mine ? '' : ' · ${g.popular} Plays'),
+                        g.subtitle,
                         style: const TextStyle(
                             color: Colors.white54, fontSize: 12),
                       ),
@@ -439,15 +502,15 @@ class _MapTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Demo-Freunde (Wien) – gleiche Daten wie Leaderboard-Map
+    // Demo-Pins um Linz / Oberösterreich
     const friends = [
       MapFriend(
         id: 'manuelzellinger',
         name: 'Manuel Zellinger',
         handle: 'manuelzellinger',
         score: 12840,
-        lat: 48.2082,
-        lng: 16.3738,
+        lat: 48.3069,
+        lng: 14.2858,
         color: Color(0xFF00BCD4),
         live: true,
       ),
@@ -455,9 +518,9 @@ class _MapTab extends StatelessWidget {
         id: 'nova_fox42',
         name: 'Nova Fox',
         handle: 'nova_fox42',
-        score: 128400,
-        lat: 48.2105,
-        lng: 16.3660,
+        score: 9800,
+        lat: 48.3120,
+        lng: 14.2900,
         color: Color(0xFFFF9800),
         live: true,
       ),
@@ -465,18 +528,18 @@ class _MapTab extends StatelessWidget {
         id: 'pixel_knight7',
         name: 'Pixel Knight',
         handle: 'pixel_knight7',
-        score: 110200,
-        lat: 48.2140,
-        lng: 16.3560,
+        score: 7600,
+        lat: 48.3000,
+        lng: 14.2700,
         color: Color(0xFF9C27B0),
       ),
       MapFriend(
         id: 'echo_storm3',
         name: 'Echo Storm',
         handle: 'echo_storm3',
-        score: 98500,
-        lat: 48.2010,
-        lng: 16.3790,
+        score: 5400,
+        lat: 48.3200,
+        lng: 14.3000,
         color: Color(0xFF2196F3),
         live: true,
       ),
@@ -487,7 +550,7 @@ class _MapTab extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Padding(
-            padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
+            padding: EdgeInsets.fromLTRB(20, 16, 20, 4),
             child: Text(
               'Map',
               style: TextStyle(
@@ -500,7 +563,7 @@ class _MapTab extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 20),
             child: Text(
-              'Freunde in der Nähe (Demo)',
+              'Apple Maps · Freunde in der Nähe',
               style: TextStyle(color: Colors.white54, fontSize: 13),
             ),
           ),
@@ -519,8 +582,31 @@ class _MapTab extends StatelessWidget {
 
 // ─── Settings ───────────────────────────────────────────────────────────────
 
-class _SettingsScreen extends StatelessWidget {
+class _SettingsScreen extends StatefulWidget {
   const _SettingsScreen();
+
+  @override
+  State<_SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<_SettingsScreen> {
+  final _codeCtrl = TextEditingController();
+  final _nameCtrl = TextEditingController();
+  String? _codeMsg;
+
+  @override
+  void initState() {
+    super.initState();
+    final s = context.read<AppSettings>();
+    _nameCtrl.text = s.playerName;
+  }
+
+  @override
+  void dispose() {
+    _codeCtrl.dispose();
+    _nameCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -534,26 +620,105 @@ class _SettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          ListTile(
-            title: const Text('Name', style: TextStyle(color: Colors.white70)),
-            subtitle: Text(s.playerName,
-                style: const TextStyle(color: Colors.white)),
+          const Text('PROFIL',
+              style: TextStyle(
+                  color: Colors.white54,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.4)),
+          const SizedBox(height: 10),
+          LiquidGlass(
+            isDark: true,
+            radius: 16,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            child: TextField(
+              controller: _nameCtrl,
+              style: const TextStyle(color: Colors.white),
+              decoration: const InputDecoration(
+                border: InputBorder.none,
+                labelText: 'Name',
+                labelStyle: TextStyle(color: Colors.white54),
+              ),
+              onSubmitted: (v) => s.playerName = v.trim().isEmpty ? 'Player' : v.trim(),
+            ),
           ),
+          const SizedBox(height: 8),
           ListTile(
+            contentPadding: EdgeInsets.zero,
             title: const Text('ID', style: TextStyle(color: Colors.white70)),
             subtitle:
                 Text(s.playerId, style: const TextStyle(color: Colors.white)),
           ),
+          const SizedBox(height: 16),
+          const Text('CREATOR CODE',
+              style: TextStyle(
+                  color: Colors.white54,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.4)),
+          const SizedBox(height: 10),
+          LiquidGlass(
+            isDark: true,
+            radius: 16,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            child: TextField(
+              controller: _codeCtrl,
+              style: const TextStyle(color: Colors.white),
+              decoration: const InputDecoration(
+                border: InputBorder.none,
+                hintText: 'Creator Code eingeben',
+                hintStyle: TextStyle(color: Colors.white38),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: () {
+              final ok = s.applyCreatorCode(_codeCtrl.text);
+              setState(() {
+                _codeMsg = ok
+                    ? 'Code akzeptiert – Pro freigeschaltet'
+                    : 'Ungültiger Code';
+              });
+              if (ok) {
+                _nameCtrl.text = s.playerName;
+                _codeCtrl.clear();
+              }
+            },
+            child: const Text('Einlösen'),
+          ),
+          if (_codeMsg != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                _codeMsg!,
+                style: TextStyle(
+                  color: _codeMsg!.startsWith('Ungültig')
+                      ? Colors.redAccent
+                      : Colors.greenAccent,
+                ),
+              ),
+            ),
+          const SizedBox(height: 20),
+          const Text('ABO (TEST)',
+              style: TextStyle(
+                  color: Colors.white54,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.4)),
           SwitchListTile(
-            title: const Text('Pro (Test)', style: TextStyle(color: Colors.white)),
-            subtitle: const Text('KI Spiel erstellen freischalten',
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Pro', style: TextStyle(color: Colors.white)),
+            subtitle: const Text('Unbegrenzt + KI',
                 style: TextStyle(color: Colors.white54)),
             value: s.hasPro,
-            onChanged: (v) => s.hasPro = v,
+            onChanged: (v) {
+              if (!s.isCreator && !s.viaCreatorCode) s.hasPro = v;
+            },
           ),
           SwitchListTile(
-            title: const Text('Ad free (Test)',
-                style: TextStyle(color: Colors.white)),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Ad free', style: TextStyle(color: Colors.white)),
             value: s.adFree,
             onChanged: (v) => s.adFree = v,
           ),
@@ -561,7 +726,7 @@ class _SettingsScreen extends StatelessWidget {
           Text(
             s.hasPro
                 ? 'Spielzeit: unbegrenzt'
-                : 'Spielzeit: ${s.minutesLeft} Min. übrig (Free)',
+                : 'Spielzeit Free: ${s.minutesLeft} Min. übrig',
             style: const TextStyle(color: Colors.white54),
           ),
         ],
@@ -607,6 +772,18 @@ String _label(String id) {
 }
 
 void _openGame(BuildContext context, String id) {
+  final s = context.read<AppSettings>();
+  s.startSessionIfNeeded();
+  if (!s.canPlay) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Free-Spielzeit vorbei (30 Min). Pro oder Creator-Code freischalten.',
+        ),
+      ),
+    );
+    return;
+  }
   Widget? screen;
   switch (id) {
     case 'run':
@@ -623,5 +800,6 @@ void _openGame(BuildContext context, String id) {
       break;
   }
   if (screen == null) return;
+  s.markPlayed(id);
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen!));
 }
