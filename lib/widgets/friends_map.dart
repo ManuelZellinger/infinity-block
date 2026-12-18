@@ -42,7 +42,8 @@ class MapFriend {
   }
 }
 
-/// Freunde-Karte: Apple MapKit auf iOS/macOS, sonst stabiler Wien-Fallback.
+/// Freunde-Karte mit echtem Apple MapKit (kein API-Key nötig).
+/// Standort: showsUserLocation nach Apple Setup-Doku von mapkit_flutter.
 class FriendsMap extends StatefulWidget {
   final List<MapFriend> friends;
   final bool isDark;
@@ -85,16 +86,13 @@ class _FriendsMapState extends State<FriendsMap> {
           height: h,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(20),
-            child: _useMapKit
-                ? _safeMapKit(w, h)
-                : _fallbackMap(w, h),
+            child: _useMapKit ? _safeMapKit(w, h) : _fallbackMap(w, h),
           ),
         );
       },
     );
   }
 
-  /// MapKit in try/catch-artiger Struktur: bei Problemen Fallback.
   Widget _safeMapKit(double w, double h) {
     try {
       return _mapKitMap();
@@ -126,17 +124,18 @@ class _FriendsMapState extends State<FriendsMap> {
         ),
     };
 
-    double lat = 48.2082;
-    double lng = 16.3738;
+    // Linz / Österreich als Default, sonst Mittelpunkt der Freunde
+    double lat = 48.3069;
+    double lng = 14.2858;
     if (friends.isNotEmpty) {
       lat = friends.map((f) => f.lat).reduce((a, b) => a + b) / friends.length;
       lng = friends.map((f) => f.lng).reduce((a, b) => a + b) / friends.length;
     }
 
-    // WICHTIG: MKCameraZoomRange ist NICHT const
+    // MKCameraZoomRange ist NICHT const (Build-Fehler sonst)
     final zoomRange = MKCameraZoomRange(
-      minCenterCoordinateDistance: 600,
-      maxCenterCoordinateDistance: 80000,
+      minCenterCoordinateDistance: 400,
+      maxCenterCoordinateDistance: 120000,
     );
 
     return Stack(
@@ -149,17 +148,21 @@ class _FriendsMapState extends State<FriendsMap> {
                 latitude: lat,
                 longitude: lng,
               ),
-              distance: friends.length <= 1 ? 4200 : 9000,
+              distance: friends.length <= 1 ? 3500 : 8000,
             ),
             preferredConfiguration: const MKStandardMapConfiguration(
-              elevationStyle: MKMapElevationStyle.flat,
-              emphasisStyle: MKMapEmphasisStyle.muted,
+              elevationStyle: MKMapElevationStyle.realistic,
+              emphasisStyle: MKMapEmphasisStyle.defaultStyle,
             ),
             annotations: annotations,
             isRotateEnabled: true,
             isPitchEnabled: false,
             showsCompass: true,
             showsScale: true,
+            // Apple MapKit – eigener Standort (kein API-Key)
+            showsUserLocation: true,
+            showsUserTrackingButton: true,
+            userTrackingMode: MKUserTrackingMode.none,
             cameraZoomRange: zoomRange,
           ),
         ),
@@ -406,7 +409,7 @@ class _ViennaMapPainter extends CustomPainter {
 
     final cols = 10;
     final rows = 14;
-    final gap = 2.0;
+    const gap = 2.0;
     final bw = (size.width - gap * (cols + 1)) / cols;
     final bh = (size.height - gap * (rows + 1)) / rows;
     for (var r = 0; r < rows; r++) {
