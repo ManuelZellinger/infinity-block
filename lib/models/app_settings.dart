@@ -1,17 +1,20 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Lokale Spieler-Einstellungen + Pro / Session.
+/// Lokale Einstellungen, Pro, Creator-Code, Spielzeit.
 class AppSettings extends ChangeNotifier {
   String _playerId = '';
   String _playerName = 'Player';
-  bool _isCreator = false;
+  bool _isCreator = false; // voller Creator mit Klammer
+  bool _viaCreatorCode = false; // Manuel_Zellinger ohne Klammer
   bool _hasPro = false;
   bool _adFree = false;
   DateTime? _sessionStart;
   final List<String> _recentGameIds = [];
 
   static const freeMinutes = 30;
+  static const creatorCode = 'Manuel_Zellinger';
+  static const creatorCodeFull = 'Manuel_Zellinger (Creator)';
 
   AppSettings() {
     _load();
@@ -20,11 +23,12 @@ class AppSettings extends ChangeNotifier {
   String get playerId => _playerId;
   String get playerName => _playerName;
   bool get isCreator => _isCreator;
-  bool get hasPro => _hasPro || _isCreator;
+  bool get viaCreatorCode => _viaCreatorCode;
+  /// Plus-Funktionen: Kauf, Creator-Code oder voller Creator
+  bool get hasPro => _hasPro || _isCreator || _viaCreatorCode;
   bool get adFree => _adFree || hasPro;
   List<String> get recentGameIds => List.unmodifiable(_recentGameIds);
 
-  /// Unlimited play with Pro/Creator; otherwise 30 minutes per session.
   bool get canPlay {
     if (hasPro) return true;
     _sessionStart ??= DateTime.now();
@@ -74,6 +78,27 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Creator-Code eingeben. Gibt true bei Erfolg.
+  bool applyCreatorCode(String raw) {
+    final t = raw.trim();
+    if (t == creatorCodeFull) {
+      _isCreator = true;
+      _viaCreatorCode = true;
+      _playerName = 'Manuel Zellinger (Creator)';
+      _playerId = '@manuelzellinger';
+      _save();
+      notifyListeners();
+      return true;
+    }
+    if (t == creatorCode) {
+      _viaCreatorCode = true;
+      _save();
+      notifyListeners();
+      return true;
+    }
+    return false;
+  }
+
   void markPlayed(String gameId) {
     _recentGameIds.remove(gameId);
     _recentGameIds.insert(0, gameId);
@@ -94,6 +119,7 @@ class AppSettings extends ChangeNotifier {
       _playerId = p.getString('player_id') ?? '';
       _playerName = p.getString('player_name') ?? 'Player';
       _isCreator = p.getBool('is_creator') ?? false;
+      _viaCreatorCode = p.getBool('via_creator') ?? false;
       _hasPro = p.getBool('has_pro') ?? false;
       _adFree = p.getBool('ad_free') ?? false;
       _recentGameIds
@@ -113,6 +139,7 @@ class AppSettings extends ChangeNotifier {
       await p.setString('player_id', _playerId);
       await p.setString('player_name', _playerName);
       await p.setBool('is_creator', _isCreator);
+      await p.setBool('via_creator', _viaCreatorCode);
       await p.setBool('has_pro', _hasPro);
       await p.setBool('ad_free', _adFree);
       await p.setStringList('recent_games', _recentGameIds);
